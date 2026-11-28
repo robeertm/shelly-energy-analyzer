@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Phone layout follow-up from the live click-through:** link-style buttons and the header links of the Control page now reach 44 px touch height, the last card of an odd NILM metric row spans the full width, the sync log wraps long lines inside its card, and the setup start button is 44 px tall.
+
 ## 17.12.2
 
 ### Security

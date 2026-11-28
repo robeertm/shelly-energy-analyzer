@@ -2259,9 +2259,11 @@ _HTML_TEMPLATE = """<!doctype html>
       /* Tables that are wider than a phone card: tighten cells so every column stays inside the card */
       table.fit-table {{ display:table !important; table-layout:auto; width:100%; max-width:100%; overflow:visible !important; white-space:normal !important; }}
       table.fit-table th, table.fit-table td {{ padding:4px 3px !important; font-size:11px !important; letter-spacing:0; overflow-wrap:normal; }}
+      a.btn, a.btn-sm, .btn-sm {{ min-height:44px; display:inline-flex; align-items:center; justify-content:center; }}
       table.fit-table select {{ width:92px; max-width:100%; min-width:0; text-overflow:ellipsis; padding:4px 2px; }}
       /* Last card of an odd metric row spans the full width (no half row) */
       .metric-grid > .metric-card:last-child:nth-child(odd) {{ grid-column: 1 / -1; }}
+      .nilm-metrics > .nilm-metric-card:last-child:nth-child(odd) {{ grid-column: 1 / -1; }}
       #update-banner {{ min-height:44px; box-sizing:border-box; display:flex; align-items:center; flex-wrap:wrap; }}
     }}
     .nilm-two-col {{
@@ -2740,7 +2742,7 @@ _HTML_TEMPLATE = """<!doctype html>
       </div>
       <div class="card">
         <div style="font-size:12px;font-weight:650;color:var(--muted);text-transform:uppercase;margin-bottom:6px">{sync_log}</div>
-        <div id="sync-log" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;background:var(--bg);border-radius:6px;padding:8px;height:60vh;overflow-y:auto;white-space:pre-wrap;line-height:1.4"></div>
+        <div id="sync-log" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;background:var(--bg);border-radius:6px;padding:8px;height:60vh;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4"></div>
       </div>
     </div>
 
@@ -14529,6 +14531,7 @@ _CONTROL_TEMPLATE = """<!doctype html>
       background: var(--chipbg);
     }}
     a.navlink.active {{ color: var(--fg); border-color: rgba(106,167,255,0.35); }}
+    @media (pointer: coarse), (max-width: 520px) {{ a.navlink {{ min-height:44px; min-width:44px; justify-content:center; display:inline-flex; align-items:center; }} }}
     .grid {{ display:grid; grid-template-columns: 1fr; gap: 10px; }}
     @media (min-width: 900px) {{ .grid {{ grid-template-columns: 1fr 1fr; }} }}
     .card {{
