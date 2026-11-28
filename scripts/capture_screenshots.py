@@ -72,6 +72,10 @@ def capture(OUT: Path, ONLY: set) -> None:
         pg.goto(URL); pg.wait_for_timeout(1500)
         pg.evaluate(f"switchPane('{pane}', [...document.querySelectorAll('.nav-btn')].find(b=>(b.getAttribute('onclick')||'').includes(\"'{pane}'\")))")
         pg.wait_for_timeout(8000)
+        for _ in range(60):  # the "Updating tabs" toast must be gone before the picture
+            if not pg.evaluate("document.body.innerText.includes('Updating tabs')"):
+                break
+            pg.wait_for_timeout(1000)
     
     with sync_playwright() as p:
         b=p.chromium.launch()
