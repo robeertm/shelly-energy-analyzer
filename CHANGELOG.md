@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 17.12.2
+
 ### Security
 
 - **Dependency maintenance (no change to the app):** the resolved dependency snapshot used by the security gate is refreshed (bottle 0.13.5, charset-normalizer 3.5.3, fonttools 4.69.1, packaging 26.4, plotly 7.2.0, reportlab 5.1.2). The audit of all 39 resolved packages reports no known vulnerability at any severity. The full test suite passes on the refreshed versions. Left as they are on purpose: the GitHub Actions used by the workflows are already on a maintained major tag and are not bumped to a newer major without a CI run of their own.
