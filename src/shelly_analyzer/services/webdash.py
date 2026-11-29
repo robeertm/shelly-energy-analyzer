@@ -2259,6 +2259,8 @@ _HTML_TEMPLATE = """<!doctype html>
       /* Tables that are wider than a phone card: tighten cells so every column stays inside the card */
       table.fit-table {{ display:table !important; table-layout:auto; width:100%; max-width:100%; overflow:visible !important; white-space:normal !important; }}
       table.fit-table th, table.fit-table td {{ padding:4px 3px !important; font-size:11px !important; letter-spacing:0; overflow-wrap:normal; }}
+      .cmp-spot-label {{ min-height:44px; margin-left:0 !important; }}
+      .cmp-spot-label input {{ width:22px; height:22px; margin:11px; }}
       a.btn, a.btn-sm, .btn-sm {{ min-height:44px; display:inline-flex; align-items:center; justify-content:center; }}
       table.fit-table select {{ width:92px; max-width:100%; min-width:0; text-overflow:ellipsis; padding:4px 2px; }}
       /* Last card of an odd metric row spans the full width (no half row) */
@@ -4155,12 +4157,12 @@ function renderNilm(raw, el) {{
   }});
 }}
 
-function _nilmMetricCard(icon, title, value, sub) {{
+function _nilmMetricCard(icon, title, value, sub, rawSub) {{
   return '<div class="nilm-metric-card">' +
     '<div style="font-size:22px;margin-bottom:4px">' + icon + '</div>' +
     '<div style="font-size:24px;font-weight:800;line-height:1.1">' + value + '</div>' +
     '<div style="font-size:12px;font-weight:600;color:var(--fg)">' + esc(title) + '</div>' +
-    '<div style="font-size:11px;color:var(--muted)">' + esc(sub) + '</div>' +
+    '<div style="font-size:11px;color:var(--muted)">' + (rawSub ? sub : esc(sub)) + '</div>' +
     '</div>';
 }}
 
@@ -8073,7 +8075,7 @@ function _co2OriginHtml(FP, period, data) {{
       + '<td class="col-pct" style="text-align:right;padding:5px 4px;color:var(--muted)">' + pct(kg).toFixed(0) + '%</td></tr>';
   }};
   h += '<div style="overflow-x:auto"><table class="co2-origin-table fit-table" style="width:100%;font-size:12px;border-collapse:collapse;margin-top:8px">';
-  h += '<tr style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.4px"><th style="text-align:left;padding:2px 4px">' + t('web.co2.origin_col', 'Origin') + '</th><th style="text-align:right;padding:2px 4px">kWh</th><th style="text-align:right;padding:2px 4px">g/kWh</th><th style="text-align:right;padding:2px 4px">CO₂</th><th style="text-align:right;padding:2px 4px">%</th></tr>';
+  h += '<tr style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.4px"><th style="text-align:left;padding:2px 4px">' + t('web.co2.origin_col', 'Origin') + '</th><th style="text-align:right;padding:2px 4px">kWh</th><th class="col-fac" style="text-align:right;padding:2px 4px">g/kWh</th><th style="text-align:right;padding:2px 4px">CO₂</th><th class="col-pct" style="text-align:right;padding:2px 4px">%</th></tr>';
   h += row(SRC_COL.grid, t('web.co2.src_grid_import', 'Grid import'), F.grid_import_kwh, (F.grid_intensity||0).toFixed(0), gK, t('web.co2.src_grid_note', 'hourly grid mix (ENTSO-E)'));
   h += row(SRC_COL.solar, t('web.co2.src_pv_direct', 'PV used directly'), F.self_consumption_kwh, (F.pv_mfg_g_per_kwh||data.pv_embodied_g_per_kwh||0).toFixed(0), pK, t('web.co2.src_pv_note', 'manufacturing of the panels, per kWh produced'));
   if ((F.battery_discharge_kwh||0) > 0 || bK > 0) {{
@@ -9448,7 +9450,7 @@ function initCompare() {{
   presets.forEach(function(p) {{
     qhtml += '<button class="btn btn-outline btn-sm" onclick="loadComparePreset(\\'' + p[0] + '\\')">' + p[1] + '</button>';
   }});
-  qhtml += '<label style="display:inline-flex;align-items:center;gap:4px;margin-left:12px;font-size:12px;cursor:pointer">' +
+  qhtml += '<label class="cmp-spot-label" style="display:inline-flex;align-items:center;gap:4px;margin-left:12px;font-size:12px;cursor:pointer">' +
     '<input type="checkbox" id="cmp-spot" onchange="loadCompare()"> ' + t('compare.vs_dynamic', 'vs. dynamic tariff') + '</label>';
   qhtml += '</div>';
   quick.innerHTML = qhtml;
@@ -9531,7 +9533,7 @@ function renderCompare(data, el) {{
   const avgA = data.avg_a || 0, avgB = data.avg_b || 0;
   const avgDelta = avgA - avgB;
   const avgCol = avgDelta > 0 ? '#dc2626' : avgDelta < 0 ? '#16a34a' : 'var(--muted)';
-  html += _nilmMetricCard('📊', t('web.cmp.daily_avg','Daily average'), fmt(avgA,2) + ' / ' + fmt(avgB,2), '<span style="color:'+avgCol+'">'+t('web.cmp.delta','Diff')+': '+(avgDelta>=0?'+':'')+fmt(avgDelta,2)+' '+unit+'</span>');
+  html += _nilmMetricCard('📊', t('web.cmp.daily_avg','Daily average'), fmt(avgA,2) + ' / ' + fmt(avgB,2), '<span style="color:'+avgCol+'">'+t('web.cmp.delta','Diff')+': '+(avgDelta>=0?'+':'')+fmt(avgDelta,2)+' '+unit+'</span>', true);
   html += '</div>';
 
   /* ── Visual comparison (A vs B bars) ── */
