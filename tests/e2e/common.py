@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 from typing import Dict, Optional
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ["RUNDGANG_QUELLE"]) if os.environ.get("RUNDGANG_QUELLE") else Path(__file__).resolve().parents[2]
 LANGS = ("de", "en", "es", "fr", "pt", "it", "pl", "cs", "ru")
 
 # Some tests and the walkthrough share one server startup contract:
