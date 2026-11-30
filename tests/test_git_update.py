@@ -243,6 +243,63 @@ def test_failed_probe_goes_back_with_changes_restored(clone):
     assert any("rollback" in ln and "done" in ln for ln in log.lines)
 
 
+def _user_data(app: Path) -> dict:
+    """Database, settings, device-learner data, logs: everything that is the
+    user's and not part of a release. Returns {relative path: bytes}."""
+    files = {
+        "config.json": b'{"secret": "keep me", "devices": ["a", "b"]}',
+        "data/energy.sqlite": b"rows-v1\x00\x01",
+        "data/device_learner.json": b'{"fridge": {"w": 120, "n": 4812}}',
+        "data/standby_profile.json": b'{"night": 14.5}',
+        "logs/app.log": b"old log\n",
+    }
+    for rel, blob in files.items():
+        f = app / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(blob)
+    return files
+
+
+def _same(app: Path, files: dict) -> None:
+    for rel, blob in files.items():
+        assert (app / rel).read_bytes() == blob, f"{rel} changed"
+
+
+def test_data_settings_and_learner_files_survive_a_good_update(clone):
+    files = _user_data(clone)
+    sha = uh.prepare_git_update(clone, "origin", "v1.2.0")
+    assert uh.apply_git_update(clone, sha, "v1.2.0", "1.0.0", False, logger())
+    assert head_tag(clone) == "v1.2.0"
+    _same(clone, files)
+
+
+def test_data_settings_and_learner_files_survive_the_rollback_of_a_broken_package(clone):
+    """A broken release (v1.3.0 does not import): the old version comes back
+    and not one byte of the user's data, settings or learner files moved."""
+    files = _user_data(clone)
+    log = logger()
+    sha = uh.prepare_git_update(clone, "origin", "v1.3.0")
+    assert uh.apply_git_update(clone, sha, "v1.3.0", "1.0.0", False, log) is False
+    assert head_tag(clone) == "v1.0.0"
+    assert "VALUE = '1.0.0'" in (clone / "src" / "shelly_analyzer" / "core.py").read_text()
+    assert any("rollback" in ln and "done" in ln for ln in log.lines)
+    _same(clone, files)
+
+
+def test_broken_package_through_the_helper_restarts_old_version_with_data(clone, monkeypatch):
+    files = _user_data(clone)
+    restarted = []
+    monkeypatch.setattr(uh, "_restart_app", lambda restart, app_dir, log: restarted.append(app_dir))
+    sha = uh.prepare_git_update(clone, "origin", "v1.3.0")
+    monkeypatch.setattr(sys, "argv", ["updater_helper.py", "--app-dir", str(clone),
+                                      "--restart", "start.sh", "--update-deps", "0",
+                                      "--git-commit", sha, "--git-tag", "v1.3.0",
+                                      "--running-version", "1.0.0"])
+    assert uh.main() == 3
+    assert head_tag(clone) == "v1.0.0" and restarted == [clone.resolve()]
+    _same(clone, files)
+
+
 def test_only_the_last_backups_are_kept(clone):
     root = clone / "data" / "update-backups"
     root.mkdir(parents=True)

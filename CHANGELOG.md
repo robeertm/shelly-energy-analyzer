@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The in-app updater's promise is now proven by tests:** a broken release package falls back to the old version and the database, settings and device-learner files stay byte-for-byte unchanged after a good update, after the rollback, and through the helper's restart path (`tests/test_git_update.py`). The ZIP path's data protection was already covered by `tests/test_updater_zip_path.py`.
+
 ### Fixed
 
 - **Longest translations on a 390 px phone:** all nine languages were measured pane by pane in WebKit and Chromium. The only real cut-off was the day/week/month/year heads of the Costs energy-balance table (French "Aujourd'hui", Italian "Settimana" lost letters); the heads now use a slightly smaller font, may wrap as a last resort and the label column is narrower. The layout guard now also catches text clipped by its own box and runs for every language (`test_text_fits_390_every_language`); no pane scrolls sideways in any language.
