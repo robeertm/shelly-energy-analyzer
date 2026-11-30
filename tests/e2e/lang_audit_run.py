@@ -73,6 +73,8 @@ def run(out, langs, browsers):
 
 
 if __name__ == "__main__":
-    out = os.environ.get("RUNDGANG_OUT") or (sys.argv[1] if len(sys.argv) > 1 else "lang-out")
-    langs = sys.argv[2].split(",") if len(sys.argv) > 2 else list(common.LANGS)
+    # standalone: lang_audit_run.py OUT [langs]; under nas_rundgang (RUNDGANG_OUT set): lang_audit_run.py [langs]
+    args = sys.argv[1:]
+    out = os.environ.get("RUNDGANG_OUT") or (args.pop(0) if args else "lang-out")
+    langs = args[0].split(",") if args else list(common.LANGS)
     run(out, langs, ["webkit", "chromium"])
