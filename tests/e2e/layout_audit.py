@@ -47,6 +47,7 @@ AUDIT_JS = r"""
   for (const e of document.querySelectorAll('button, a, label, span, div, td, th, summary, h1, h2, h3, h4, option, .nav-btn, .chip, .badge')) {
     if (!visible(e) || e.closest('svg,canvas,.js-plotly-plot,.modebar,select')) continue;
     if (e.children.length > 3 || !(e.innerText || '').trim()) continue;
+    if (e.querySelector(':scope > select')) continue;  // WebKit counts a select's option list as overflow; clipped on purpose
     const cs = getComputedStyle(e);
     const cutX = cs.overflowX !== 'visible' && cs.overflowX !== 'auto' && cs.overflowX !== 'scroll';
     const cutY = cs.overflowY !== 'visible' && cs.overflowY !== 'auto' && cs.overflowY !== 'scroll';

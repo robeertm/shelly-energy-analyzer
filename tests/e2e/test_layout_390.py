@@ -2,7 +2,8 @@
 button/link/select is >= 44 px high and every text input >= 16 px (iOS zooms below that).
 
 Walks all dashboard panes and the settings page of a simulated installation, in English and German
-(German is the long-text case).  Skipped without playwright or a browser.
+(German is the long-text case). `test_text_fits_390_every_language` adds the other seven languages with
+the check for text cut off by its own box (fr/it/pl/ru/pt/cs/es are the long cases for short table heads).  Skipped without playwright or a browser.
 """
 import json
 import subprocess
@@ -25,6 +26,15 @@ PANES = ("live costs heatmap nilm goals standby forecast co2 calibration solar s
 
 @pytest.mark.parametrize("lang", ["en", "de"])
 def test_phone_layout_390(lang):
+    _walk(lang, ("hscroll", "clipped", "small_targets", "small_inputs"))
+
+
+@pytest.mark.parametrize("lang", ["es", "fr", "pt", "it", "pl", "cs", "ru"])
+def test_text_fits_390_every_language(lang):
+    _walk(lang, ("hscroll", "clipped", "truncated"))
+
+
+def _walk(lang, keys):
     from playwright.sync_api import sync_playwright
     tmp = make_tmp("sea-h1-")
     try:
@@ -49,7 +59,7 @@ def test_phone_layout_390(lang):
                     pg.evaluate("(p)=>{const b=[...document.querySelectorAll('.nav-btn')].find(b=>(b.getAttribute('onclick')||'').includes(\"'\"+p+\"'\"));switchPane(p,b)}", pane)
                     wait_settled(pg, timeout_ms=10000)
                 r = audit_pane(pg)
-                for key in ("hscroll", "clipped", "small_targets", "small_inputs"):
+                for key in keys:
                     if r[key]:
                         problems.append(f"{pane}/{key}: {r[key] if key == 'hscroll' else r[key][:3]}")
             b.close()
