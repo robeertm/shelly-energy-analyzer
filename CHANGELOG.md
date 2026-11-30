@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Migration probe and downgrade guard for the database:** `tests/test_migration_probe.py` builds a database (two devices, four months), a settings file and a device-learner file with the code of the newest patch of each of the last three minor versions (17.10, 17.11, 17.12), then opens them with the current version and compares row counts, kWh per month, device list, prices/language/devices and learned steps/clusters; all three upgrade without loss, and a second start changes nothing. The database now carries a format number (`PRAGMA user_version`); a database written by a newer app is refused with a plain message and left untouched instead of being rewritten by an older version.
 - **The in-app updater's promise is now proven by tests:** a broken release package falls back to the old version and the database, settings and device-learner files stay byte-for-byte unchanged after a good update, after the rollback, and through the helper's restart path (`tests/test_git_update.py`). The ZIP path's data protection was already covered by `tests/test_updater_zip_path.py`.
 
 ### Fixed
