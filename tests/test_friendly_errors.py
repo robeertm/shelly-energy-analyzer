@@ -72,3 +72,15 @@ def test_messages_are_mapped_to_sentences():
     harness2 = harness.replace("JSON.parse(process.argv[2])", "['No device selected']")
     res = subprocess.run(["node", "-e", harness2, json.dumps(table), "[]"], capture_output=True, text=True, check=True)
     assert json.loads(res.stdout) == ["No device selected"]
+
+
+def test_no_mangled_helper_name_and_helper_defined_on_every_page():
+    src = _source()
+    # a search-and-replace slip once produced esc_friendlyErr(e) (ReferenceError)
+    assert not re.findall(r"[A-Za-z0-9$]_friendlyErr", src)
+    for tpl in ("_HTML_TEMPLATE", "_PLOTS_TEMPLATE", "_CONTROL_TEMPLATE"):
+        start = src.index(tpl + ' = """')
+        end = src.index('"""', start + len(tpl) + 6)
+        body = src[start:end]
+        if "_friendlyErr(" in body.replace("function _friendlyErr(", ""):
+            assert "function _friendlyErr(" in body, tpl

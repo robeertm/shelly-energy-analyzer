@@ -14476,7 +14476,7 @@ async function init() {
     try { if (__apply_timer) clearTimeout(__apply_timer); } catch (e) {}
     __apply_timer = setTimeout(()=>{ applyNow().catch(e=>{
       if (e && e.superseded) return;
-      document.getElementById('meta').innerHTML = t('web.error') + ': ' + esc_friendlyErr(e);
+      document.getElementById('meta').innerHTML = t('web.error') + ': ' + esc(_friendlyErr(e));
     }); }, delayMs);
   }
 
@@ -14512,7 +14512,7 @@ async function init() {
 
 init().catch(e=>{
   if (e && e.superseded) return;
-  document.getElementById('meta').innerHTML = t('web.error') + ': ' + esc_friendlyErr(e);
+  document.getElementById('meta').innerHTML = t('web.error') + ': ' + esc(_friendlyErr(e));
 });
 </script>
 </body>
@@ -15167,7 +15167,7 @@ document.getElementById("btn_plots").addEventListener("click", async ()=>{
       thumbs.innerHTML = `<div class="jobmeta">${esc(JSON.stringify(res||{}, null, 2))}</div>`;
     }
   } catch (e) {
-    thumbs.innerHTML = `<div class="jobmeta">{t_error_label}: ${{esc_friendlyErr(e)}}</div>`;
+    thumbs.innerHTML = `<div class="jobmeta">{t_error_label}: ${{esc(_friendlyErr(e))}}</div>`;
   }
 });
 
