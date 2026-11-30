@@ -167,6 +167,17 @@ CREATE TABLE IF NOT EXISTS goals (
 );
 """
 
+#: Schema generation stamped into ``PRAGMA user_version``. Databases written by
+#: versions before the stamp carry 0 and are upgraded in place (additive only).
+#: Raise it ONLY together with a migration; an older app then refuses the file
+#: instead of running on a layout it does not know.
+SCHEMA_VERSION = 1
+
+
+class DatabaseTooNewError(RuntimeError):
+    """The database was written by a newer app version than this one."""
+
+
 # Additional columns added in v6.0.0.2 for full Shelly EMData CSV support.
 # ALTER TABLE ADD COLUMN is used for backward compatibility (existing DBs).
 _EXTRA_COLUMNS: Tuple[Tuple[str, str], ...] = (
@@ -326,12 +337,25 @@ class EnergyDB:
         self._comp_history: dict = {}
         # Ensure schema exists (uses the writer connection).
         conn = self._conn()
+        found = int(conn.execute("PRAGMA user_version").fetchone()[0])
+        if found > SCHEMA_VERSION:
+            # Never touch it: a downgrade must not rewrite or "repair" data it
+            # does not understand. The file stays byte-for-byte as it was.
+            self.close()
+            raise DatabaseTooNewError(
+                f"{self.db_path.name} was written by a newer version of the app "
+                f"(database format {found}, this version understands up to "
+                f"{SCHEMA_VERSION}). Update the app instead of going back; "
+                "the data was left untouched."
+            )
         with conn:
             conn.executescript(_SCHEMA_SQL)
         # Migrate schema: add any missing columns from _EXTRA_COLUMNS.
         self._ensure_extra_columns(conn)
         # Backfill neutral current from phase currents where missing.
         self._backfill_n_current(conn)
+        if found < SCHEMA_VERSION:
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         # Apply retention policy: compress data older than 2 years to monthly.
         try:
             self.apply_retention()
