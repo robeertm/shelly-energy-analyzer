@@ -578,7 +578,7 @@ def control_i18n_values(lang: str) -> Dict[str, str]:
         "tj_job_started_id": j("web.control.job_started_id"),
         "tj_not_json": j("web.js.not_json"),
         # units.js reads web.unit.* from I18N; this page has no other table
-        "tj_unit_map": json.dumps(get_lang_map(lang, "web.unit."), ensure_ascii=False),
+        "tj_unit_map": json.dumps({**get_lang_map(lang, "web.unit."), **get_lang_map(lang, "web.err.")}, ensure_ascii=False),
     }
 
 
@@ -2612,6 +2612,7 @@ _HTML_TEMPLATE = """<!doctype html>
     <div id="pane-plots" class="pane">
       <iframe id="plots-frame" src="about:blank" loading="lazy"
         style="width:100%;height:100%;border:0;border-radius:0;background:transparent;display:block"></iframe>
+      <p id="plots-err" class="error-msg" role="alert" hidden></p>
     </div>
 
     <!-- Costs -->
@@ -3014,8 +3015,25 @@ function _tabHasContent(el) {{
   if (el.querySelector('.loading-msg')) return false;   // still on the spinner
   return el.textContent.trim().length > 0;
 }}
+function _friendlyErr(e) {{
+  var m = (e && e.message) ? String(e.message) : String(e == null ? '' : e), k = 'generic', h;
+  var EN = {{offline:'The server cannot be reached. Check the network connection and try again.',
+    session:'Your session has expired. Reload the page and sign in again.',
+    server:'The server could not answer this request. Please try again in a moment.',
+    notfound:'This information is not available.',
+    timeout:'This took too long. Choose a shorter time range or try again.',
+    badreply:'The server sent an answer that could not be read. Please try again.',
+    generic:'Something went wrong. Please try again.'}};
+  if ((typeof navigator !== 'undefined' && navigator.onLine === false) || /failed to fetch|networkerror|load failed|network request failed|network connection|fetch resource/i.test(m)) k = 'offline';
+  else if ((h = /^HTTP (\d{{3}})/.exec(m))) {{ var c = +h[1]; k = (c === 401 || c === 403) ? 'session' : (c === 404 ? 'notfound' : ((c === 408 || c === 504) ? 'timeout' : 'server')); }}
+  else if (/^timeout/i.test(m)) k = 'timeout';
+  else if (/json|unexpected (token|end|character)|not valid|<!doctype|<html/i.test(m)) k = 'badreply';
+  else if (m && m.length < 140 && !/^\s*[\[{{]|traceback|[\/\\][\w.-]+[\/\\]|[\/\\][\w.-]+\.\w{{1,8}}\b|https?:|\b[45]\d\d\b/i.test(m)) return m;
+  try {{ console.warn('UI error:', m); }} catch (_) {{}}
+  return (typeof I18N !== 'undefined' && I18N && I18N['web.err.' + k]) || EN[k];
+}}
 function _tabFail(el, e, quiet) {{
-  var msg = (e && e.message) ? e.message : String(e);
+  var msg = _friendlyErr(e);
   if (quiet && _tabHasContent(el)) {{
     _toast(t('web.refresh_failed', 'Update failed – showing previous data'), 'warn');
     return;
@@ -3181,6 +3199,19 @@ function onPaneActivated(name) {{
       if (fr && (!fr.src || fr.src === 'about:blank' || fr.src.endsWith('about:blank'))) {{
         // Load once already in the header pill's net/gross mode (no second reload).
         fr.src = seaUrl('/plots?raw=') + (_rawView ? '1' : '0');
+        if (!fr.__errWatch) {{
+          fr.__errWatch = true;
+          // The Plots page is a document of its own. If the server is down or the
+          // session ended, the frame holds an error page (or nothing readable):
+          // say so in one plain sentence instead of showing a blank pane.
+          fr.addEventListener('load', function() {{
+            var pe = document.getElementById('plots-err'), ok = false;
+            if (!fr.src || fr.src.endsWith('about:blank')) return;
+            try {{ var d = fr.contentDocument; ok = !!(d && d.body && d.querySelector('script')); }} catch(e) {{ ok = false; }}
+            if (pe) {{ pe.textContent = ok ? '' : t('web.err.plots', 'The charts could not be loaded. Reload the page or try again in a moment.'); pe.hidden = ok; }}
+            fr.style.display = ok ? 'block' : 'none';
+          }});
+        }}
       }} else if (fr) {{
         // Returning to the tab → sync net/gross to the pill (single refetch).
         try {{
@@ -3745,7 +3776,7 @@ async function loadControl() {{
     }});
 
   }} catch(e) {{
-    el.innerHTML = '<div class="card"><p style="color:var(--danger)">' + t('control.error', 'Failed to load: ') + e.message + '</p></div>';
+    el.innerHTML = '<div class="card"><p style="color:var(--danger)">' + t('control.error', 'Failed to load: ') + _friendlyErr(e) + '</p></div>';
   }}
 }}
 
@@ -3768,7 +3799,7 @@ async function ctrlToggle(key, on) {{
     const st = document.getElementById('ctrl-state-' + key);
     if (st) {{ st.textContent = j.on ? t('live.switch.on', 'On') : t('live.switch.off', 'Off'); st.style.color = j.on ? 'var(--ok)' : 'var(--muted)'; }}
     if (msg) msg.textContent = j.ok ? '✓' : (j.error || '');
-  }} catch(e) {{ if (msg) msg.textContent = e.message; }}
+  }} catch(e) {{ if (msg) msg.textContent = _friendlyErr(e); }}
 }}
 
 async function ctrlSetBrightness(key, val) {{
@@ -3779,7 +3810,7 @@ async function ctrlSetBrightness(key, val) {{
       body:JSON.stringify({{action:'set_light',params:{{device_key:key,on:true,brightness:parseInt(val)}}}}) }});
     const j = await r.json();
     if (msg) msg.textContent = j.ok ? '✓ ' + val + '%' : (j.error || '');
-  }} catch(e) {{ if (msg) msg.textContent = e.message; }}
+  }} catch(e) {{ if (msg) msg.textContent = _friendlyErr(e); }}
 }}
 
 async function ctrlSetRgb(key, hex) {{
@@ -3791,7 +3822,7 @@ async function ctrlSetRgb(key, hex) {{
       body:JSON.stringify({{action:'set_light',params:{{device_key:key,on:true,rgb:[r,g,b]}}}}) }});
     const j = await resp.json();
     if (msg) msg.textContent = j.ok ? '✓' : (j.error || '');
-  }} catch(e) {{ if (msg) msg.textContent = e.message; }}
+  }} catch(e) {{ if (msg) msg.textContent = _friendlyErr(e); }}
 }}
 
 async function ctrlSetTemp(key, val) {{
@@ -3802,7 +3833,7 @@ async function ctrlSetTemp(key, val) {{
       body:JSON.stringify({{action:'set_light',params:{{device_key:key,on:true,temp:parseInt(val)}}}}) }});
     const j = await r.json();
     if (msg) msg.textContent = j.ok ? '✓ ' + val + 'K' : (j.error || '');
-  }} catch(e) {{ if (msg) msg.textContent = e.message; }}
+  }} catch(e) {{ if (msg) msg.textContent = _friendlyErr(e); }}
 }}
 
 async function ctrlCover(key, cmd) {{
@@ -3814,7 +3845,7 @@ async function ctrlCover(key, cmd) {{
     const j = await r.json();
     if (msg) msg.textContent = j.ok ? '✓' : (j.error || '');
     if (j.ok && j.status) _ctrlApplyCover(key, j.status);
-  }} catch(e) {{ if (msg) msg.textContent = e.message; }}
+  }} catch(e) {{ if (msg) msg.textContent = _friendlyErr(e); }}
 }}
 
 async function ctrlSetCoverPos(key, val) {{
@@ -3826,7 +3857,7 @@ async function ctrlSetCoverPos(key, val) {{
     const j = await r.json();
     if (msg) msg.textContent = j.ok ? '✓ ' + val + '%' : (j.error || '');
     if (j.ok && j.status) _ctrlApplyCover(key, j.status);
-  }} catch(e) {{ if (msg) msg.textContent = e.message; }}
+  }} catch(e) {{ if (msg) msg.textContent = _friendlyErr(e); }}
 }}
 
 async function _ctrlFetchLight(key) {{
@@ -4466,7 +4497,7 @@ function loadTenants() {{
     _tenantsDevices = (cfg.devices_meta || cfg.devices || []).map(function(d) {{ return {{key:d.key, name:d.name||d.key}}; }});
     renderTenants();
   }}).catch(function(e) {{
-    el.innerHTML = '<p style="color:var(--red)">' + t('web.error_label', 'Error') + ': ' + (e && e.message || '?') + '</p>';
+    el.innerHTML = '<p style="color:var(--red)">' + t('web.error_label', 'Error') + ': ' + _friendlyErr(e) + '</p>';
   }});
 }}
 function renderTenants() {{
@@ -7307,7 +7338,7 @@ async function loadHeatmap() {{
     _hmRender(data, unit);
     _hmPrefetchSoon();
   }} catch(e) {{
-    if (!_hmCache[key]) calWrap.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + e.message + '</p>';
+    if (!_hmCache[key]) calWrap.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + _friendlyErr(e) + '</p>';
   }}
 }}
 
@@ -10596,7 +10627,7 @@ async function loadSankey() {{
       _flowTimer = setTimeout(function() {{ if (currentPane === 'sankey' && _sankeyPeriod === 'now') loadSankey(); }}, 5000);
     }}
   }} catch(e) {{
-    cont.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + esc(e.message) + '</p>';
+    cont.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + esc(_friendlyErr(e)) + '</p>';
   }}
 }}
 function _plugsNoteHtml() {{
@@ -10916,7 +10947,7 @@ _loadLsSettings();
       if (!d.ok) throw new Error(d.error || 'unknown');
       renderSmartSched(d.data, el);
     }} catch(e) {{
-      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + e.message + '</p>';
+      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + _friendlyErr(e) + '</p>';
     }}
   }}
   function _ssFmtDateTime(ts) {{
@@ -11072,7 +11103,7 @@ _loadLsSettings();
       if (!d.ok) throw new Error(d.error || 'unknown');
       if (!_tabSkipRender('ev_log', el, d.data)) renderEvLog(d.data, el);
     }} catch(e) {{
-      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + e.message + '</p>';
+      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + _friendlyErr(e) + '</p>';
     }}
   }}
   window.evSetPreset = function(name, btn) {{
@@ -11799,7 +11830,7 @@ _loadLsSettings();
       if (!d.ok) throw new Error(d.error || 'unknown');
       loadEvLog();
     }} catch(e) {{
-      alert(t('web.ev.delete_failed', 'Deletion failed:') + ' ' + e.message);
+      alert(t('web.ev.delete_failed', 'Deletion failed:') + ' ' + _friendlyErr(e));
     }}
   }}
 
@@ -12108,32 +12139,32 @@ _loadLsSettings();
     try {{
       await fetch(seaUrl('/api/meters'), {{method:'POST', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{name:name, serial:serial}})}});
       await loadCalibration();
-    }} catch(e) {{ alert(e.message); }}
+    }} catch(e) {{ alert(_friendlyErr(e)); }}
   }}
   async function deleteMainMeter(id) {{
     if (!confirm(t('cal.confirm_del_meter', 'Diesen Hauptzähler löschen? Zugeordnete Geräte werden nur gelöst, nicht gelöscht.'))) return;
     try {{
       await fetch(seaUrl('/api/meters/') + encodeURIComponent(id), {{method:'DELETE'}});
       await loadCalibration();
-    }} catch(e) {{ alert(e.message); }}
+    }} catch(e) {{ alert(_friendlyErr(e)); }}
   }}
   async function setDeviceParent(key, parent) {{
     try {{
       await fetch(seaUrl('/api/devices/') + encodeURIComponent(key), {{method:'PUT', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{parent: parent}})}});
       await loadCalibration();
-    }} catch(e) {{ alert(e.message); }}
+    }} catch(e) {{ alert(_friendlyErr(e)); }}
   }}
   async function setDeviceDeduct(key, checked) {{
     try {{
       await fetch(seaUrl('/api/devices/') + encodeURIComponent(key), {{method:'PUT', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{deduct_from_parent: !!checked}})}});
       await loadCalibration();
-    }} catch(e) {{ alert(e.message); }}
+    }} catch(e) {{ alert(_friendlyErr(e)); }}
   }}
   async function setDeviceNetDisplay(key, checked) {{
     try {{
       await fetch(seaUrl('/api/devices/') + encodeURIComponent(key), {{method:'PUT', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify({{subtract_from_parent_display: !!checked}})}});
       await loadCalibration();
-    }} catch(e) {{ alert(e.message); }}
+    }} catch(e) {{ alert(_friendlyErr(e)); }}
   }}
   async function addMeterReading(meterId, fid) {{
     const t0 = document.getElementById(fid + '-rt').value;
@@ -12152,14 +12183,14 @@ _loadLsSettings();
       const d = await r.json();
       if (!d.ok) {{ if (res) res.innerHTML = '<span style="color:var(--danger)">' + (d.error || 'Fehler') + '</span>'; return; }}
       await loadCalibration();
-    }} catch(e) {{ if (res) res.innerHTML = '<span style="color:var(--danger)">' + e.message + '</span>'; }}
+    }} catch(e) {{ if (res) res.innerHTML = '<span style="color:var(--danger)">' + _friendlyErr(e) + '</span>'; }}
   }}
   async function deleteMeterReading(meterId, ts) {{
     if (!confirm(t('cal.confirm_del_reading', 'Diese Ablesung löschen? Die betroffenen Zeiträume werden neu berechnet.'))) return;
     try {{
       await fetch(seaUrl('/api/meters/') + encodeURIComponent(meterId) + '/reading/' + encodeURIComponent(ts), {{method:'DELETE'}});
       await loadCalibration();
-    }} catch(e) {{ alert(e.message); }}
+    }} catch(e) {{ alert(_friendlyErr(e)); }}
   }}
   async function calibrateMeter(meterId, fid) {{
     const ms = document.getElementById(fid + '-ms').value;
@@ -12180,7 +12211,7 @@ _loadLsSettings();
       if (res) res.innerHTML = '<span style="color:#22c55e">✓ ' + t('cal.applied', 'Faktor') + ' ' + Number(d.percent).toFixed(2) +
         ' % (' + t('cal.meter', 'Zähler') + ' ' + d.meter_kwh + ' / ' + t('cal.measured', 'gemessen') + ' ' + d.raw_kwh + ' kWh) → ' + (d.children || []).join(', ') + '</span>';
       setTimeout(loadCalibration, 1800);
-    }} catch(e) {{ if (res) res.innerHTML = '<span style="color:var(--danger)">' + e.message + '</span>'; }}
+    }} catch(e) {{ if (res) res.innerHTML = '<span style="color:var(--danger)">' + _friendlyErr(e) + '</span>'; }}
   }}
   function _calRenderDeviceCard(dev) {{
     const formId = 'cal-form-' + dev.key;
@@ -12327,7 +12358,7 @@ _loadLsSettings();
       }}
       el.innerHTML = html;
     }} catch(e) {{
-      el.innerHTML = '<p class="error-msg">' + t('calibration.error', 'Error:') + ' ' + e.message + '</p>';
+      el.innerHTML = '<p class="error-msg">' + t('calibration.error', 'Error:') + ' ' + _friendlyErr(e) + '</p>';
     }}
   }}
   async function addCalibrationEntry(deviceKey, formId) {{
@@ -12357,7 +12388,7 @@ _loadLsSettings();
       const d = await r.json();
       if (!d.ok) {{ alert((t('calibration.err_save', 'Save failed:') + ' ' + (d.error || ''))); return; }}
       await loadCalibration();
-    }} catch(e) {{ alert(t('calibration.err_save', 'Save failed:') + ' ' + e.message); }}
+    }} catch(e) {{ alert(t('calibration.err_save', 'Save failed:') + ' ' + _friendlyErr(e)); }}
   }}
   async function deleteCalibrationEntry(deviceKey, ts) {{
     if (!confirm(t('calibration.confirm_delete', 'Delete this calibration entry?'))) return;
@@ -12369,7 +12400,7 @@ _loadLsSettings();
       const d = await r.json();
       if (!d.ok) {{ alert(t('calibration.err_delete', 'Delete failed:') + ' ' + (d.error || '')); return; }}
       await loadCalibration();
-    }} catch(e) {{ alert(t('calibration.err_delete', 'Delete failed:') + ' ' + e.message); }}
+    }} catch(e) {{ alert(t('calibration.err_delete', 'Delete failed:') + ' ' + _friendlyErr(e)); }}
   }}
 
   /* ── Tariff Comparison ── */
@@ -12383,7 +12414,7 @@ _loadLsSettings();
       if (!d.ok) throw new Error(d.error || 'unknown');
       renderTariff(d.data, el);
     }} catch(e) {{
-      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + e.message + '</p>';
+      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + _friendlyErr(e) + '</p>';
     }}
   }}
   function renderTariff(data, el) {{
@@ -12435,7 +12466,7 @@ _loadLsSettings();
       if (!d.ok) throw new Error(d.error || 'unknown');
       if (!_tabSkipRender('battery', el, d.data)) renderBattery(d.data, el);
     }} catch(e) {{
-      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + e.message + '</p>';
+      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + _friendlyErr(e) + '</p>';
     }}
   }}
   function renderBattery(data, el) {{
@@ -12760,7 +12791,7 @@ _loadLsSettings();
       if (!d.ok) throw new Error(d.error || 'unknown');
       renderAdvisor(d.data, el);
     }} catch(e) {{
-      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + e.message + '</p>';
+      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + _friendlyErr(e) + '</p>';
     }}
   }}
   function renderAdvisor(data, el) {{
@@ -12793,7 +12824,7 @@ _loadLsSettings();
       if (!d.ok) throw new Error(d.error || 'unknown');
       if (!_tabSkipRender('goals', el, d.data)) renderGoals(d.data, el);
     }} catch(e) {{
-      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + e.message + '</p>';
+      el.innerHTML = '<p class="error-msg">' + t('web.error_label', 'Error') + ': ' + _friendlyErr(e) + '</p>';
     }}
   }}
   function _glBar(pct, h) {{
@@ -13415,6 +13446,23 @@ function renderDevicesFromBoot(){
     lab.appendChild(span);
     host.appendChild(lab);
   });
+}
+function _friendlyErr(e) {
+  var m = (e && e.message) ? String(e.message) : String(e == null ? '' : e), k = 'generic', h;
+  var EN = {offline:'The server cannot be reached. Check the network connection and try again.',
+    session:'Your session has expired. Reload the page and sign in again.',
+    server:'The server could not answer this request. Please try again in a moment.',
+    notfound:'This information is not available.',
+    timeout:'This took too long. Choose a shorter time range or try again.',
+    badreply:'The server sent an answer that could not be read. Please try again.',
+    generic:'Something went wrong. Please try again.'};
+  if ((typeof navigator !== 'undefined' && navigator.onLine === false) || /failed to fetch|networkerror|load failed|network request failed|network connection|fetch resource/i.test(m)) k = 'offline';
+  else if ((h = /^HTTP (\d{3})/.exec(m))) { var c = +h[1]; k = (c === 401 || c === 403) ? 'session' : (c === 404 ? 'notfound' : ((c === 408 || c === 504) ? 'timeout' : 'server')); }
+  else if (/^timeout/i.test(m)) k = 'timeout';
+  else if (/json|unexpected (token|end|character)|not valid|<!doctype|<html/i.test(m)) k = 'badreply';
+  else if (m && m.length < 140 && !/^\s*[\[{]|traceback|[\/\\][\w.-]+[\/\\]|[\/\\][\w.-]+\.\w{1,8}\b|https?:|\b[45]\d\d\b/i.test(m)) return m;
+  try { console.warn('UI error:', m); } catch (_) {}
+  return (typeof I18N !== 'undefined' && I18N && I18N['web.err.' + k]) || EN[k];
 }
 function t(k, vars){
   let s = (I18N && I18N[k]) ? I18N[k] : k;
@@ -14428,7 +14476,7 @@ async function init() {
     try { if (__apply_timer) clearTimeout(__apply_timer); } catch (e) {}
     __apply_timer = setTimeout(()=>{ applyNow().catch(e=>{
       if (e && e.superseded) return;
-      document.getElementById('meta').innerHTML = t('web.error') + ': ' + esc(e && e.message ? e.message : String(e));
+      document.getElementById('meta').innerHTML = t('web.error') + ': ' + esc_friendlyErr(e);
     }); }, delayMs);
   }
 
@@ -14464,7 +14512,7 @@ async function init() {
 
 init().catch(e=>{
   if (e && e.superseded) return;
-  document.getElementById('meta').innerHTML = t('web.error') + ': ' + esc(e && e.message ? e.message : String(e));
+  document.getElementById('meta').innerHTML = t('web.error') + ': ' + esc_friendlyErr(e);
 });
 </script>
 </body>
@@ -14794,7 +14842,25 @@ _CONTROL_TEMPLATE = """<!doctype html>
     </div>
   </div>
 
-<script>const I18N = {tj_unit_map};</script>
+<script>const I18N = {tj_unit_map};
+function _friendlyErr(e) {{
+  var m = (e && e.message) ? String(e.message) : String(e == null ? '' : e), k = 'generic', h;
+  var EN = {{offline:'The server cannot be reached. Check the network connection and try again.',
+    session:'Your session has expired. Reload the page and sign in again.',
+    server:'The server could not answer this request. Please try again in a moment.',
+    notfound:'This information is not available.',
+    timeout:'This took too long. Choose a shorter time range or try again.',
+    badreply:'The server sent an answer that could not be read. Please try again.',
+    generic:'Something went wrong. Please try again.'}};
+  if ((typeof navigator !== 'undefined' && navigator.onLine === false) || /failed to fetch|networkerror|load failed|network request failed|network connection|fetch resource/i.test(m)) k = 'offline';
+  else if ((h = /^HTTP (\d{{3}})/.exec(m))) {{ var c = +h[1]; k = (c === 401 || c === 403) ? 'session' : (c === 404 ? 'notfound' : ((c === 408 || c === 504) ? 'timeout' : 'server')); }}
+  else if (/^timeout/i.test(m)) k = 'timeout';
+  else if (/json|unexpected (token|end|character)|not valid|<!doctype|<html/i.test(m)) k = 'badreply';
+  else if (m && m.length < 140 && !/^\s*[\[{{]|traceback|[\/\\][\w.-]+[\/\\]|[\/\\][\w.-]+\.\w{{1,8}}\b|https?:|\b[45]\d\d\b/i.test(m)) return m;
+  try {{ console.warn('UI error:', m); }} catch (_) {{}}
+  return (typeof I18N !== 'undefined' && I18N && I18N['web.err.' + k]) || EN[k];
+}}
+</script>
 <script>
 // Theme (shared with Live page)
 const LS_THEME = "sea_theme";
@@ -14932,7 +14998,7 @@ document.getElementById("btn_sync").addEventListener("click", async ()=>{
     const res = await run("sync", {mode, start_date: start});
     document.getElementById("sync_log").textContent = JSON.stringify(res, null, 2);
   } catch (e) {
-    document.getElementById("sync_log").textContent = "{t_error_label}: " + (e && e.message ? e.message : String(e));
+    document.getElementById("sync_log").textContent = "{t_error_label}: " + _friendlyErr(e);
   }
 });
 
@@ -15101,7 +15167,7 @@ document.getElementById("btn_plots").addEventListener("click", async ()=>{
       thumbs.innerHTML = `<div class="jobmeta">${esc(JSON.stringify(res||{}, null, 2))}</div>`;
     }
   } catch (e) {
-    thumbs.innerHTML = `<div class="jobmeta">{t_error_label}: ${{esc(e && e.message ? e.message : String(e))}}</div>`;
+    thumbs.innerHTML = `<div class="jobmeta">{t_error_label}: ${{esc_friendlyErr(e)}}</div>`;
   }
 });
 
@@ -15194,7 +15260,7 @@ function handleResult(res) {
 async function ctrlExport(btn, action, params) {
   setButtonLoading(btn, true);
   try { handleResult(await run(action, params)); }
-  catch (e) { showError(e&&e.message?e.message:String(e)); }
+  catch (e) { showError(_friendlyErr(e)); }
   setButtonLoading(btn, false);
 }
 
