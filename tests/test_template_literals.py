@@ -29,6 +29,8 @@ TEMPLATES = ("_HTML_TEMPLATE", "_PLOTS_TEMPLATE", "_CONTROL_TEMPLATE")
 
 # Visible text that is allowed to stay as written.
 ALLOWED = {
+    # English fallback of _friendlyErr, used only when /api/i18n itself is unreachable (every language has web.err.*)
+    "Your session has expired. Reload the page and sign in again.",
     # product names and language names in their own language
     "Shelly Energy Analyzer", "⚡ Shelly Analyzer",
     "Deutsch", "English", "Español", "Français", "Italiano", "Polski", "Português", "Čeština", "Русский",
