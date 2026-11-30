@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 17.12.3
+
 ### Added
 
 - **The in-app updater's promise is now proven by tests:** a broken release package falls back to the old version and the database, settings and device-learner files stay byte-for-byte unchanged after a good update, after the rollback, and through the helper's restart path (`tests/test_git_update.py`). The ZIP path's data protection was already covered by `tests/test_updater_zip_path.py`.
