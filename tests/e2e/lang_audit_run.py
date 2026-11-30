@@ -31,22 +31,40 @@ def run(out, langs, browsers):
                             "--lang", lang, "--days", "5"], check=True, stdout=subprocess.DEVNULL)
             with Server(tmp) as s, sync_playwright() as p:
                 for bn in browsers:
-                    b = getattr(p, bn).launch()
-                    pg = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
-                                       locale=lang).new_page()
-                    pg.add_init_script(TRACK_JS)
-                    pg.goto(s.url)
-                    wait_settled(pg)
                     r = res.setdefault(bn, {}).setdefault(lang, {})
-                    for pane in PANES + ["settings"]:
-                        if pane == "settings":
-                            pg.goto(s.url + "/settings")
-                        else:
-                            pg.evaluate(SW, pane)
+                    state = {}
+
+                    def page():
+                        if state.get("b"):
+                            try:
+                                state["b"].close()
+                            except Exception:
+                                pass
+                        state["b"] = getattr(p, bn).launch()
+                        pg = state["b"].new_context(viewport={"width": 390, "height": 844}, is_mobile=True,
+                                                    has_touch=True, locale=lang).new_page()
+                        pg.add_init_script(TRACK_JS)
+                        pg.goto(s.url)
                         wait_settled(pg)
-                        a = audit_pane(pg)
-                        r[pane] = {k: a[k] for k in KEYS if a[k]}
-                    b.close()
+                        return pg
+                    pg = page()
+                    for pane in PANES + ["settings"]:
+                        for attempt in (1, 2):
+                            try:
+                                if pane == "settings":
+                                    pg.goto(s.url + "/settings")
+                                else:
+                                    pg.evaluate(SW, pane)
+                                wait_settled(pg)
+                                a = audit_pane(pg)
+                                r[pane] = {k: a[k] for k in KEYS if a[k]}
+                                break
+                            except Exception as e:  # browser crash: relaunch once
+                                if attempt == 2:
+                                    r[pane] = {"error": [str(e)[:80]]}
+                                else:
+                                    pg = page()
+                    state["b"].close()
         finally:
             rm_tree(tmp)
         Path(out).mkdir(parents=True, exist_ok=True)
