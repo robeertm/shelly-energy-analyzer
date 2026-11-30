@@ -7,7 +7,7 @@ from __future__ import annotations
 
 AUDIT_JS = r"""
 (() => {
-  const out = {hscroll: null, clipped: [], small_targets: [], small_inputs: [], stamps: []};
+  const out = {hscroll: null, clipped: [], small_targets: [], small_inputs: [], stamps: [], truncated: []};
   const vw = document.documentElement.clientWidth;
   const de = document.documentElement;
   if (de.scrollWidth > vw + 1) out.hscroll = de.scrollWidth - vw;
@@ -42,6 +42,16 @@ AUDIT_JS = r"""
       const fs = parseFloat(getComputedStyle(e).fontSize);
       if (fs < 16) out.small_inputs.push(desc(e) + ' ' + fs + 'px');
     }
+  }
+  // text cut off by its own box: overflow hidden/clip (or ellipsis) with more content than room
+  for (const e of document.querySelectorAll('button, a, label, span, div, td, th, summary, h1, h2, h3, h4, option, .nav-btn, .chip, .badge')) {
+    if (!visible(e) || e.closest('svg,canvas,.js-plotly-plot,.modebar,select')) continue;
+    if (e.children.length > 3 || !(e.innerText || '').trim()) continue;
+    const cs = getComputedStyle(e);
+    const cutX = cs.overflowX !== 'visible' && cs.overflowX !== 'auto' && cs.overflowX !== 'scroll';
+    const cutY = cs.overflowY !== 'visible' && cs.overflowY !== 'auto' && cs.overflowY !== 'scroll';
+    if (cutX && e.scrollWidth > e.clientWidth + 1) out.truncated.push(desc(e) + ' w ' + e.scrollWidth + '>' + e.clientWidth);
+    else if (cutY && e.scrollHeight > e.clientHeight + 2 && e.clientHeight > 0) out.truncated.push(desc(e) + ' h ' + e.scrollHeight + '>' + e.clientHeight);
   }
   for (const img of pane.querySelectorAll('img')) {
     if (!visible(img)) continue;
