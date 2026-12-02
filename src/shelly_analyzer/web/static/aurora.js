@@ -1249,7 +1249,7 @@
 
   /* WCAG AA for running text (was 3.0 / 2.6, which let 2.9:1 amber and green through; found by
      tests/e2e/contrast_audit.py). */
-  var TEXT_AA = 5.0;   // 4.5 plus slack for tinted backdrops the probe sees as a flat colour
+  var TEXT_AA = 5.6;   // 4.5 plus slack for tinted backdrops the probe sees as a flat colour
 
   function mapInlineStyle(el) {
     var st = el.style;
