@@ -499,6 +499,18 @@ class AppState:
             )
         return script
 
+    def get_plotly_js_gz(self):
+        """(ETag, gzip bytes) of plotly.min.js, built once."""
+        cached = getattr(self, "_plotly_gz", None)
+        if cached is None:
+            import gzip
+            import hashlib
+            raw = self.get_plotly_js()
+            cached = ('"' + hashlib.sha1(raw).hexdigest()[:20] + '"',
+                      gzip.compress(raw, compresslevel=9, mtime=0) if raw else b"")
+            self._plotly_gz = cached
+        return cached
+
     def get_plotly_js(self) -> bytes:
         if self._plotly_js is None:
             self._plotly_js = _plotly_min_js_bytes()

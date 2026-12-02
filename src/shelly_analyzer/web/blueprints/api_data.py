@@ -39,9 +39,14 @@ def _action_endpoint(action_name: str):
     params = _get_qs_params()
     # Only ever hold the plain, parameter-free read — anything with a query
     # string is a different question and answers for itself.
-    holdable = not params
+    # The chart query of the Plots tab is the one exception: the same selection asked
+    # again within seconds (reload, second chart, double tap) is the same question.
+    holdable = not params or action_name == "plots_data"
+    key = action_name
+    if params and action_name == "plots_data":
+        key = action_name + "?" + "&".join(f"{k}={params[k]}" for k in sorted(params))
     if holdable:
-        hit = _action_hold.get(action_name)
+        hit = _action_hold.get(key)
         if hit and (_time.monotonic() - hit[0]) < _HOLD_S:
             return jsonify(hit[1])
     t0 = _time.monotonic()
@@ -55,9 +60,11 @@ def _action_endpoint(action_name: str):
     took = _time.monotonic() - t0
     # Never hold a failure, and never hold something that was cheap anyway.
     if holdable and took >= _SLOW_S and isinstance(payload, dict) and payload.get("ok", True):
-        _action_hold[action_name] = (_time.monotonic(), payload)
+        if len(_action_hold) >= 24:
+            _action_hold.pop(next(iter(_action_hold)), None)
+        _action_hold[key] = (_time.monotonic(), payload)
     elif holdable and took < _SLOW_S:
-        _action_hold.pop(action_name, None)
+        _action_hold.pop(key, None)
     return jsonify(payload)
 
 

@@ -39,11 +39,16 @@ def plotly_js():
             status=404,
             content_type="application/javascript; charset=utf-8",
         )
-    return Response(
-        body,
-        content_type="application/javascript; charset=utf-8",
-        headers={"Cache-Control": "public, max-age=3600"},
-    )
+    # 4.7 MB raw, about 1.4 MB gzipped: compress once, let the browser keep it for a
+    # day and ask again with the content tag (304) instead of loading it on every open.
+    etag, gz = state.get_plotly_js_gz()
+    headers = {"Cache-Control": "public, max-age=86400", "ETag": etag, "Vary": "Accept-Encoding"}
+    if request.headers.get("If-None-Match") == etag:
+        return Response(status=304, headers=headers)
+    if "gzip" in request.headers.get("Accept-Encoding", "").lower() and gz:
+        headers["Content-Encoding"] = "gzip"
+        return Response(gz, content_type="application/javascript; charset=utf-8", headers=headers)
+    return Response(body, content_type="application/javascript; charset=utf-8", headers=headers)
 
 
 @bp.route("/static/aurora.css")

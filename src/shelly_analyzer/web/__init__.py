@@ -457,6 +457,11 @@ def _render_plots_html(state: "AppState") -> bytes:
     ).encode("utf-8")
 
 
+def flask_request_ae() -> str:
+    from flask import request as _rq
+    return _rq.headers.get("Accept-Encoding", "")
+
+
 def create_app(config_path: Optional[str] = None) -> Flask:
     """Flask application factory."""
     from shelly_analyzer.web.app_context import AppState
@@ -588,6 +593,29 @@ button{{width:100%;padding:10px;border-radius:12px;border:none;background:#6aa7f
     state._control_html_gz = gzip.compress(state._control_html, compresslevel=6)
     state._plots_html = _render_plots_html(state)
     state._plots_html_gz = gzip.compress(state._plots_html, compresslevel=6)
+
+    # Text answers of 1.4 kB and more go out gzipped when the browser accepts it.  The
+    # decoded bytes are identical, so every number stays the same; on a phone the
+    # Sankey/CO2/Solar/Plots answers shrink to a third.
+    @app.after_request
+    def _gzip_text(resp):
+        try:
+            if (resp.direct_passthrough or resp.status_code < 200 or resp.status_code in (204, 304)
+                    or "Content-Encoding" in resp.headers
+                    or "gzip" not in flask_request_ae().lower()):
+                return resp
+            ct = (resp.headers.get("Content-Type") or "").lower()
+            if not any(k in ct for k in ("json", "html", "javascript", "css", "text/", "svg", "xml")):
+                return resp
+            data = resp.get_data()
+            if len(data) < 1400:
+                return resp
+            resp.set_data(gzip.compress(data, compresslevel=5, mtime=0))
+            resp.headers["Content-Encoding"] = "gzip"
+            resp.headers["Vary"] = "Accept-Encoding"
+        except Exception:
+            pass
+        return resp
 
     # Register blueprints
     from shelly_analyzer.web.blueprints.dashboard import bp as dashboard_bp
