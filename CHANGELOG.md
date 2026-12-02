@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- **Long device names in the PDF reports:** the device table cut names at a fixed 22 characters, which ran into the kWh column in wide scripts (Cyrillic, capitals), and the per-device hourly profile drew the full name over the neighbouring column and past the page edge. Both now shorten by measured width with an ellipsis. The report font also falls back to the system DejaVu Sans when matplotlib is missing, so Cyrillic never renders blank. Covered by `test_langer_geraetename_bleibt_im_satzspiegel` (daily/monthly, de/en/ru).
 - **Text contrast in both themes:** the first full audit found 50 failing text/background pairs in the light theme and 26 in the dark theme (green, amber and red status figures at 2.9–3.7:1, badges, white-on-orange and white-on-accent buttons, muted helper text). The light accents (sapphire, sky, teal, green, yellow, peach, red) and the muted text colour were stepped down to hold 4.5:1 on the tile ground, badge tints were darkened, the dark filter/save buttons now use dark ink on the pale accent, the CO₂ colour scale is darkened on the light card, and the runtime colour guard now enforces 4.5:1 for running text (it let 2.6–3:1 pass) and falls back to plain black or white on a coloured pill. A re-audit of twelve panes dropped from 76 to 11 failing pairs; the rest are near-misses (4.0–4.5:1) on tinted badges. Locked achievement cards are no longer dimmed as a whole (the text was 2.3:1); only their icon is.
 
 ## 17.12.4

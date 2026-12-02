@@ -94,6 +94,9 @@ class _Font:
             aus.append(("DejaVuSans", d / "DejaVuSans.ttf", d / "DejaVuSans-Bold.ttf"))
         except Exception:
             pass
+        # Systemschrift (Container/Linux): deckt Kyrillisch, falls matplotlib fehlt
+        for d in (Path("/usr/share/fonts/truetype/dejavu"),):
+            aus.append(("DejaVuSysSans", d / "DejaVuSans.ttf", d / "DejaVuSans-Bold.ttf"))
         try:
             import reportlab
             d = Path(reportlab.__file__).parent / "fonts"
@@ -562,10 +565,17 @@ class _Doc:
             c.rect(x_name, y - 1.2, 3, 8.5, stroke=0, fill=1)
             c.setFillColorRGB(*INK)
             c.setFont(f.bold, 8.6)
-            c.drawString(x_name + 9, y, f.safe(_kuerzen(
-                str(d.get("name", "")), 22, c, f.bold, 8.6)))
+            kwh_text = self.z(float(d.get("kwh", 0)), 2)
             c.setFont(f.regular, 8.6)
-            c.drawRightString(x_kwh, y, self.z(float(d.get("kwh", 0)), 2))
+            frei = (x_kwh - x_name - 9
+                    - c.stringWidth(kwh_text, f.regular, 8.6) - 8)
+            c.setFont(f.bold, 8.6)
+            # nach Breite kuerzen: 22 Zeichen sind in breiter Schrift
+            # (Kyrillisch, Grossbuchstaben) schon in die kWh-Spalte gelaufen
+            c.drawString(x_name + 9, y, _kuerzen_breit(
+                f.safe(str(d.get("name", ""))), frei, c, f.bold, 8.6))
+            c.setFont(f.regular, 8.6)
+            c.drawRightString(x_kwh, y, kwh_text)
 
             anteil = max(0.0, min(100.0, float(d.get("share_pct", 0)))) / 100.0
             c.setFillColorRGB(*RULE)
@@ -728,11 +738,17 @@ class _Doc:
             c.rect(x0, y0 + hoehe + 5, 3, 8, stroke=0, fill=1)
             c.setFillColorRGB(*INK)
             c.setFont(f.bold, 8.0)
-            c.drawString(x0 + 8, y0 + hoehe + 5, f.safe(name))
+            summe = f.safe("%s kWh" % self.z(sum(werte), 2))
+            c.setFont(f.regular, 7.0)
+            breite_summe = c.stringWidth(summe, f.regular, 7.0)
+            c.setFont(f.bold, 8.0)
+            # der Name darf nur den Platz links von der Summe nehmen — ein
+            # langer Geraetename lief sonst ueber die Nachbarspalte und den Rand
+            c.drawString(x0 + 8, y0 + hoehe + 5, _kuerzen_breit(
+                f.safe(name), sb - 20 - 8 - breite_summe - 6, c, f.bold, 8.0))
             c.setFillColorRGB(*MUTED)
             c.setFont(f.regular, 7.0)
-            c.drawRightString(x0 + sb - 20, y0 + hoehe + 5,
-                              f.safe("%s kWh" % self.z(sum(werte), 2)))
+            c.drawRightString(x0 + sb - 20, y0 + hoehe + 5, summe)
             bb = (sb - 20) / len(werte)
             for h, v in enumerate(werte):
                 bh = (v / hoch) * hoehe

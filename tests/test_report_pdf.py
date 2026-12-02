@@ -565,3 +565,50 @@ def test_ein_minuszeichen_im_ganzen_bericht(tmp_path, art, bauer_name):
     schlecht = [t for t in texte
                 if re.search(r"(?<![\d:])-\d", t) and not re.search(r"\d-\d", t)]
     assert not schlecht, "Bindestrich statt Minus: %r" % schlecht
+
+
+# ─────────── Lange Geraetenamen: nach Breite gekuerzt, nie ueberlappend ───────────
+
+LANG = "Waermepumpe Obergeschoss Ostfluegel mit Pufferspeicher und sehr langem Namen"
+
+
+def _breite_der_name_zeilen(bauer_name, tmp_path, lang):
+    """Rechte Kante jeder gezeichneten Namenszeichenkette, die mit 'Waerme' beginnt."""
+    from reportlab.pdfgen import canvas as pdfcanvas
+    from reportlab.pdfbase import pdfmetrics
+    treffer = []
+    orig = pdfcanvas.Canvas.drawString
+
+    def haken(self, x, y, text, *a, **kw):
+        if str(text).startswith("Waerme"):
+            treffer.append((x, x + pdfmetrics.stringWidth(
+                str(text), self._fontname, self._fontsize)))
+        return orig(self, x, y, text, *a, **kw)
+    pdfcanvas.Canvas.drawString = haken
+    try:
+        if bauer_name == "daily":
+            d = tagesdaten()
+            d["dev_data"][0]["name"] = LANG
+            d["hourly_per_device"][LANG] = d["hourly_per_device"].pop("Haus")
+            rp.build_daily_pdf(tmp_path / "n.pdf", d, None, lang)
+        else:
+            m = monatsdaten()
+            m["dev_data"][0]["name"] = LANG
+            rp.build_monthly_pdf(tmp_path / "n.pdf", m, None, lang)
+    finally:
+        pdfcanvas.Canvas.drawString = orig
+    return treffer
+
+
+@pytest.mark.parametrize("lang", ["de", "en", "ru"])
+@pytest.mark.parametrize("art", ["daily", "monthly"])
+def test_langer_geraetename_bleibt_im_satzspiegel(tmp_path, art, lang):
+    treffer = _breite_der_name_zeilen(art, tmp_path, lang)
+    assert treffer, "der Name wurde gar nicht gezeichnet"
+    sb = rp.CONTENT_W / 2
+    for x0, x1 in treffer:
+        assert x1 <= rp.PAGE_W - rp.MARGIN
+        if x0 < rp.MARGIN + 20:       # Tabelle oder linkes Profil
+            assert x1 <= rp.MARGIN + 150 or x1 <= rp.MARGIN + sb - 20, (x0, x1)
+        else:                          # rechtes Profil
+            assert x1 <= rp.PAGE_W - rp.MARGIN - 20, (x0, x1)
