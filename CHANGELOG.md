@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 17.12.5
+
 ### Added
 
 - **Contrast audit (WCAG AA) for every dashboard pane in light and dark:** `tests/e2e/contrast_audit.py` measures the computed text colour (with alpha and ancestor opacity) against the effective background, flags text under 4.5:1 (large text 3:1) and lists the focus ring of the first focusable control per pane; elements on gradients are reported as unmeasured instead of guessed. The ratio helper is pinned by `tests/test_contrast_ratio.py`.
