@@ -874,7 +874,7 @@ html[data-skin="aurora"] .au-hero-state {
   border: 1px solid hsl(var(--load-hue) var(--load-sat) 55% / .32);
 }
 html[data-skin="aurora"][data-theme="light"] .au-hero-state {
-  color: hsl(var(--load-hue) var(--load-sat) 32%);
+  color: hsl(var(--load-hue) var(--load-sat) 24%);
 }
 
 html[data-skin="aurora"] .au-stats {
@@ -1829,4 +1829,7 @@ html[data-skin="aurora"][data-theme="light"] .btn-outline { color: #5b21b6; }
 
 /* Remaining audit leftovers. */
 html[data-skin="aurora"][data-theme="light"] a.grp.active { color: color-mix(in srgb, var(--ctp-mauve) 70%, #000); }
-html[data-skin="aurora"]:not([data-theme="light"]) button.small:not(.btn-outline):not([style*="background"]) { color: var(--ctp-crust); }
+html[data-skin="aurora"]:not([data-theme="light"]) button.small:not(.secondary):not(.danger):not(.btn-outline):not([style*="background"]) { color: var(--ctp-crust); }
+
+/* Other pages declare --ok/--danger themselves (3:1 greens); pin text-safe values for the light theme. */
+html[data-skin="aurora"][data-theme="light"] { --ok: #166534; --danger: #b91c1c; }
