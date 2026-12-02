@@ -1820,37 +1820,6 @@ html[data-skin="aurora"][data-theme="light"] .badge-yellow { color: color-mix(in
 html[data-skin="aurora"][data-theme="light"] { --pwr-low: #166534; --pwr-med: #92400e; --pwr-high: #b91c1c; }
 html[data-skin="aurora"]:not([data-theme="light"]) { --pwr-high: #ff7a90; }
 
-/* Inline status colours (hard-coded in the pane scripts) — text-safe per theme, AA 4.5:1. */
-html[data-skin="aurora"][data-theme="light"] [style*="color:#4caf50"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #4caf50"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color:#22c55e"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #22c55e"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color:#16a34a"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #16a34a"]:not([style*="background"]) { color: var(--ctp-green) !important; }
-html[data-skin="aurora"][data-theme="light"] [style*="color:#ff9800"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #ff9800"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color:#d97706"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #d97706"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color:#f59e0b"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #f59e0b"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color:#b58900"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #b58900"]:not([style*="background"]) { color: var(--ctp-yellow) !important; }
-html[data-skin="aurora"][data-theme="light"] [style*="color:#ef4444"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #ef4444"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color:#e74c3c"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #e74c3c"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color:#e53935"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #e53935"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color:#dc2626"]:not([style*="background"]),
-html[data-skin="aurora"][data-theme="light"] [style*="color: #dc2626"]:not([style*="background"]) { color: var(--ctp-red) !important; }
-html[data-skin="aurora"]:not([data-theme="light"]) [style*="color:#ef4444"]:not([style*="background"]),
-html[data-skin="aurora"]:not([data-theme="light"]) [style*="color: #ef4444"]:not([style*="background"]),
-html[data-skin="aurora"]:not([data-theme="light"]) [style*="color:#e74c3c"]:not([style*="background"]),
-html[data-skin="aurora"]:not([data-theme="light"]) [style*="color: #e74c3c"]:not([style*="background"]),
-html[data-skin="aurora"]:not([data-theme="light"]) [style*="color:#e53935"]:not([style*="background"]),
-html[data-skin="aurora"]:not([data-theme="light"]) [style*="color: #e53935"]:not([style*="background"]),
-html[data-skin="aurora"]:not([data-theme="light"]) [style*="color:#dc2626"]:not([style*="background"]),
-html[data-skin="aurora"]:not([data-theme="light"]) [style*="color: #dc2626"]:not([style*="background"]) { color: var(--ctp-red) !important; }
 /* White on an amber/orange pill reads 2.9:1; dark ink instead (both themes). */
 html[data-skin="aurora"] [style*="background:#ff9800;color:#fff"] { color: #1f1300 !important; }
 html[data-skin="aurora"]:not([data-theme="light"]) button.small[style*="color:#fff"] { color: var(--ctp-crust) !important; }
