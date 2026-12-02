@@ -6725,7 +6725,7 @@ function renderCosts(data, el) {{
       bh += brow(t('web.costs.tenant_billed','Tenant (billed)') + ' (\u20ac)', 'tenant_billed_eur', 2, '\u20ac');
     }}
     bh += '</tbody></table></div>';
-    bh += '<div class="dev-meta" style="margin-top:6px;opacity:.7">' + t('web.costs.feed_in','Feed-in') + ': ' + fmt((data.feed_in_tariff||0)*100, 2) + ' ct/kWh</div>';
+    bh += '<div class="dev-meta" style="margin-top:6px">' + t('web.costs.feed_in','Feed-in') + ': ' + fmt((data.feed_in_tariff||0)*100, 2) + ' ct/kWh</div>';
     bh += '</div>';
     html += bh;
   }}
@@ -6798,7 +6798,7 @@ function renderCosts(data, el) {{
       '</div>';
     // "without solar" comparison for owner/grid devices.
     if (hasEff && d.cost_role !== 'tenant') {{
-      fixedGrid += '<div class="dev-meta" style="margin-top:4px;opacity:.6;font-size:10px">' + t('web.costs.without_solar','without solar') + ': ' + t('web.costs.month','Month') + ' ' + fmt(d.month_eur,2,'\u20ac') + '</div>';
+      fixedGrid += '<div class="dev-meta" style="margin-top:4px;font-size:10px">' + t('web.costs.without_solar','without solar') + ': ' + t('web.costs.month','Month') + ' ' + fmt(d.month_eur,2,'\u20ac') + '</div>';
     }}
     // Dynamic tariff section
     var dynSection = spotActive
@@ -8057,15 +8057,17 @@ function _renderCo2Forecast(data, green, dirty) {{
 }}
 
 function _co2Color(val, green, dirty) {{
-  if (val <= green) return '#4caf50';
-  if (val >= dirty) return '#e53935';
-  const ratio = (val - green) / (dirty - green);
-  if (ratio < 0.5) {{
-    const r = Math.round(255 * ratio * 2);
-    return 'rgb(' + r + ',175,80)';
+  let rgb;
+  if (val <= green) rgb = [76, 175, 80];
+  else if (val >= dirty) rgb = [229, 57, 53];
+  else {{
+    const ratio = (val - green) / (dirty - green);
+    rgb = ratio < 0.5 ? [Math.round(255 * ratio * 2), 175, 80]
+                      : [229, Math.round(175 * (1 - (ratio - 0.5) * 2)), 53];
   }}
-  const g = Math.round(175 * (1 - (ratio - 0.5) * 2));
-  return 'rgb(229,' + g + ',53)';
+  // On the light card these text colours reach only 2.9:1; darken them to hold 4.5:1.
+  if (document.documentElement.getAttribute('data-theme') === 'light') rgb = rgb.map(function(c) {{ return Math.round(c * 0.62); }});
+  return 'rgb(' + rgb.join(',') + ')';
 }}
 
 const SRC_COL = {{solar:'#fdd835', battery:'#22c55e', grid:'#ef4444'}};
@@ -12951,8 +12953,8 @@ _loadLsSettings();
     html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">';
     (data.badges || []).forEach(function(b) {{
       var unlocked = b.unlocked;
-      html += '<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center;opacity:' + (unlocked ? '1' : '0.5') + '">';
-      html += '<div style="font-size:26px">' + b.icon + '</div>';
+      html += '<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center">';
+      html += '<div style="font-size:26px;opacity:' + (unlocked ? '1' : '0.45') + '">' + b.icon + '</div>';
       html += '<div style="font-size:11px;font-weight:600;margin-top:3px">' + (unlocked ? '' : '\U0001f512 ') + esc(t('web.goals.badge.' + b.badge_id + '.name', b.name)) + '</div>';
       html += '<div style="font-size:9px;color:var(--muted);margin-top:1px">' + esc(t('web.goals.badge.' + b.badge_id + '.desc', b.description)) + '</div>';
       html += _glBar(b.progress_pct || 0, 4);

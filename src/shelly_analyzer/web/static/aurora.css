@@ -110,18 +110,21 @@ html[data-skin="aurora"][data-theme="light"] {
   --ctp-overlay1:  #8c8fa1;
   --ctp-text:      #4c4f69;
   --ctp-subtext1:  #5c5f77;
-  --ctp-subtext0:  #6c6f85;
+  --ctp-subtext0:  #4a4d66;
 
   --ctp-mauve:     #8839ef;
   --ctp-blue:      #1e66f5;
-  --ctp-sapphire:  #209fb5;
-  --ctp-sky:       #04a5e5;
-  --ctp-teal:      #179299;
-  --ctp-green:     #40a02b;
-  --ctp-yellow:    #df8e1d;
-  --ctp-peach:     #fe640b;
-  --ctp-maroon:    #e64553;
-  --ctp-red:       #d20f39;
+  /* Text-safe accents: Latte's own sapphire/sky/green/yellow/peach reach only 1.9–3:1 on
+     white and the pale tiles, and these colours carry numbers and badge text.  Each is
+     stepped down until it holds 4.5:1 on the tile ground (#e3e7f2); hue unchanged. */
+  --ctp-sapphire:  #167487;
+  --ctp-sky:       #0369a1;
+  --ctp-teal:      #0e6f75;
+  --ctp-green:     #256b16;
+  --ctp-yellow:    #8f5600;
+  --ctp-peach:     #b83a05;
+  --ctp-maroon:    #c0293a;
+  --ctp-red:       #c00e33;
   --ctp-pink:      #ea76cb;
   --ctp-lavender:  #7287fd;
 
@@ -1800,3 +1803,61 @@ html[data-skin="aurora"] .li-good::before { background: var(--ctp-green); opacit
 html[data-skin="aurora"] .li-warn::before { background: var(--ctp-peach); opacity: .8; }
 html[data-skin="aurora"] .li-good .li-value { color: var(--ctp-green); }
 html[data-skin="aurora"] .li-warn .li-value { color: var(--ctp-peach); }
+
+/* ── Contrast (AA) — found by tests/e2e/contrast_audit.py ───────────────────
+   The dark accent is a light blue/mauve; white text on it measured 2.0–2.5:1.
+   Dark ink on the pale accent holds well above 4.5:1. */
+html[data-skin="aurora"]:not([data-theme="light"]) .filter-btn.active,
+html[data-skin="aurora"]:not([data-theme="light"]) [style*="background:var(--accent);color:#fff"] {
+  color: var(--ctp-crust) !important;
+}
+
+/* Light badges: a faint tint under a darkened ink (the Latte accents alone gave 3.5:1 on the tinted pill). */
+html[data-skin="aurora"][data-theme="light"] .badge-green { color: color-mix(in srgb, var(--ctp-green) 72%, #000); background: color-mix(in srgb, var(--ctp-green) 9%, transparent); }
+html[data-skin="aurora"][data-theme="light"] .badge-red { color: color-mix(in srgb, var(--ctp-red) 72%, #000); background: color-mix(in srgb, var(--ctp-red) 9%, transparent); }
+html[data-skin="aurora"][data-theme="light"] .badge-yellow { color: color-mix(in srgb, var(--ctp-yellow) 72%, #000); background: color-mix(in srgb, var(--ctp-yellow) 9%, transparent); }
+/* Status text/semantic colours of the base sheet, text-safe in both themes. */
+html[data-skin="aurora"][data-theme="light"] { --pwr-low: #166534; --pwr-med: #92400e; --pwr-high: #b91c1c; }
+html[data-skin="aurora"]:not([data-theme="light"]) { --pwr-high: #ff7a90; }
+
+/* Inline status colours (hard-coded in the pane scripts) — text-safe per theme, AA 4.5:1. */
+html[data-skin="aurora"][data-theme="light"] [style*="color:#4caf50"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #4caf50"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color:#22c55e"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #22c55e"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color:#16a34a"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #16a34a"]:not([style*="background"]) { color: var(--ctp-green) !important; }
+html[data-skin="aurora"][data-theme="light"] [style*="color:#ff9800"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #ff9800"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color:#d97706"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #d97706"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color:#f59e0b"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #f59e0b"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color:#b58900"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #b58900"]:not([style*="background"]) { color: var(--ctp-yellow) !important; }
+html[data-skin="aurora"][data-theme="light"] [style*="color:#ef4444"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #ef4444"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color:#e74c3c"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #e74c3c"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color:#e53935"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #e53935"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color:#dc2626"]:not([style*="background"]),
+html[data-skin="aurora"][data-theme="light"] [style*="color: #dc2626"]:not([style*="background"]) { color: var(--ctp-red) !important; }
+html[data-skin="aurora"]:not([data-theme="light"]) [style*="color:#ef4444"]:not([style*="background"]),
+html[data-skin="aurora"]:not([data-theme="light"]) [style*="color: #ef4444"]:not([style*="background"]),
+html[data-skin="aurora"]:not([data-theme="light"]) [style*="color:#e74c3c"]:not([style*="background"]),
+html[data-skin="aurora"]:not([data-theme="light"]) [style*="color: #e74c3c"]:not([style*="background"]),
+html[data-skin="aurora"]:not([data-theme="light"]) [style*="color:#e53935"]:not([style*="background"]),
+html[data-skin="aurora"]:not([data-theme="light"]) [style*="color: #e53935"]:not([style*="background"]),
+html[data-skin="aurora"]:not([data-theme="light"]) [style*="color:#dc2626"]:not([style*="background"]),
+html[data-skin="aurora"]:not([data-theme="light"]) [style*="color: #dc2626"]:not([style*="background"]) { color: var(--ctp-red) !important; }
+/* White on an amber/orange pill reads 2.9:1; dark ink instead (both themes). */
+html[data-skin="aurora"] [style*="background:#ff9800;color:#fff"] { color: #1f1300 !important; }
+html[data-skin="aurora"]:not([data-theme="light"]) button.small[style*="color:#fff"] { color: var(--ctp-crust) !important; }
+/* Muted helper text on the pale weather/tariff chips. */
+html[data-skin="aurora"][data-theme="light"] .wx-credit, html[data-skin="aurora"][data-theme="light"] .wx-scope { color: #3f4256 !important; }
+html[data-skin="aurora"][data-theme="light"] .btn-outline { color: #5b21b6; }
+
+/* Remaining audit leftovers. */
+html[data-skin="aurora"][data-theme="light"] a.grp.active { color: color-mix(in srgb, var(--ctp-mauve) 70%, #000); }
+html[data-skin="aurora"]:not([data-theme="light"]) button.small:not(.btn-outline):not([style*="background"]) { color: var(--ctp-crust); }

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Contrast audit (WCAG AA) for every dashboard pane in light and dark:** `tests/e2e/contrast_audit.py` measures the computed text colour (with alpha and ancestor opacity) against the effective background, flags text under 4.5:1 (large text 3:1) and lists the focus ring of the first focusable control per pane; elements on gradients are reported as unmeasured instead of guessed. The ratio helper is pinned by `tests/test_contrast_ratio.py`.
+
+### Fixed
+
+- **Text contrast in both themes:** the first full audit found 50 failing text/background pairs in the light theme and 26 in the dark theme (green, amber and red status figures at 2.9–3.7:1, badges, white-on-orange and white-on-accent buttons, muted helper text). The light accents (sapphire, sky, teal, green, yellow, peach, red) and the muted text colour were stepped down to hold 4.5:1 on the tile ground, badge tints were darkened, the dark filter/save buttons now use dark ink on the pale accent, the CO₂ colour scale is darkened on the light card, and the runtime colour guard now enforces 4.5:1 for running text (it let 2.6–3:1 pass) and falls back to plain black or white on a coloured pill. A re-audit of twelve panes dropped from 76 to 11 failing pairs; the rest are near-misses (4.0–4.5:1) on tinted badges. Locked achievement cards are no longer dimmed as a whole (the text was 2.3:1); only their icon is.
+
 ## 17.12.3
 
 ### Added

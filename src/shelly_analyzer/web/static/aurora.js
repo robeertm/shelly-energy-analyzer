@@ -1247,6 +1247,10 @@
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   }
 
+  /* WCAG AA for running text (was 3.0 / 2.6, which let 2.9:1 amber and green through; found by
+     tests/e2e/contrast_audit.py). */
+  var TEXT_AA = 5.0;   // 4.5 plus slack for tinted backdrops the probe sees as a flat colour
+
   function mapInlineStyle(el) {
     var st = el.style;
     if (!st) return;
@@ -1280,13 +1284,13 @@
       if (!f) return;
       var back = backdropOf(el);
       if (!back) return;
-      if (contrast(f.rgb, back) >= 3.0) return;
+      if (contrast(f.rgb, back) >= TEXT_AA) return;
       var hsl = rgbToHsl(f.rgb);
       var up = relLum(back) < 0.45;             // dark ground -> lighten
       for (var k = 1; k <= 14; k++) {
         var L = Math.max(0.06, Math.min(0.96, hsl[2] + (up ? k * 0.05 : -k * 0.05)));
         var cand = hslToRgb(hsl[0], hsl[1], L);
-        if (contrast(cand, back) >= 3.0) {
+        if (contrast(cand, back) >= TEXT_AA) {
           var out = f.a >= 0.999
             ? "rgb(" + cand[0] + ", " + cand[1] + ", " + cand[2] + ")"
             : "rgba(" + cand[0] + ", " + cand[1] + ", " + cand[2] + ", " + f.a + ")";
@@ -1302,13 +1306,20 @@
     var fgv = st.color || getComputedStyle(el).color;
     var fg = parseColour(fgv);
     if (!fg) return;
-    if (contrast(fg.rgb, bg.rgb) >= 2.6) return;
+    if (contrast(fg.rgb, bg.rgb) >= TEXT_AA) return;
     var cs = getComputedStyle(ROOT);
     var ink = (cs.getPropertyValue("--ctp-crust") || "#11111b").trim();
     var pale = (cs.getPropertyValue("--ctp-text") || "#cdd6f4").trim();
     var inkRgb = hexToRgb(ink), paleRgb = hexToRgb(pale);
     var pick = (inkRgb && paleRgb &&
                 contrast(inkRgb, bg.rgb) >= contrast(paleRgb, bg.rgb)) ? ink : pale;
+    /* Neither theme ink reaches AA on this pill (dark ink on orange gave 3.7:1): fall back to plain
+       black or white, whichever stands out more. */
+    var pr = hexToRgb(pick);
+    if (!pr || contrast(pr, bg.rgb) < TEXT_AA) {
+      pick = contrast([17, 17, 17], bg.rgb) >= contrast([255, 255, 255], bg.rgb) ? "rgb(17, 17, 17)" : "rgb(255, 255, 255)";
+      produced[_ckey(pick)] = 1;
+    }
     try { st.color = pick; } catch (e) {}
   }
 
