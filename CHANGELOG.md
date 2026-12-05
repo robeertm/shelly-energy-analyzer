@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 17.12.7
+
 ### Security
 
 - **Standard security headers:** every answer of the web dashboard now carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: same-origin` and a baseline Content-Security-Policy (`frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'`). The Plots tab is a same-origin frame, so own-origin framing stays allowed, and behind Home Assistant ingress no frame restriction is sent. Scripts and styles are not restricted yet, so inline scripts and plots keep working.
