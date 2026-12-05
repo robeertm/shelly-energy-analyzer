@@ -598,6 +598,18 @@ button{{width:100%;padding:10px;border-radius:12px;border:none;background:#6aa7f
     # decoded bytes are identical, so every number stays the same; on a phone the
     # Sankey/CO2/Solar/Plots answers shrink to a third.
     @app.after_request
+    def _security_headers(resp):
+        # Baseline hardening; setdefault so a route may still choose its own value.
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        resp.headers.setdefault(
+            "Content-Security-Policy",
+            "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+        )
+        return resp
+
+    @app.after_request
     def _gzip_text(resp):
         try:
             if (resp.direct_passthrough or resp.status_code < 200 or resp.status_code in (204, 304)

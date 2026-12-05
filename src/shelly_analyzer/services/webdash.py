@@ -15296,6 +15296,24 @@ class _Handler(BaseHTTPRequestHandler):
     html_bytes: bytes
     dashboard: "LiveWebDashboard"
 
+    def end_headers(self) -> None:
+        # Baseline security headers on every answer (no duplicates).
+        sent: set = set()
+        for line in getattr(self, "_headers_buffer", []):
+            try:
+                sent.add(line.split(b":", 1)[0].strip().lower().decode("latin-1"))
+            except Exception:
+                pass
+        for k, v in (
+            ("X-Content-Type-Options", "nosniff"),
+            ("X-Frame-Options", "DENY"),
+            ("Referrer-Policy", "same-origin"),
+            ("Content-Security-Policy",
+             "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"),
+        ):
+            if k.lower() not in sent:
+                self.send_header(k, v)
+        super().end_headers()
 
     def _send_forbidden(self) -> None:
         """Return a helpful HTML page instead of an empty 403.

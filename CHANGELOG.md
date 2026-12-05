@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- **Standard security headers:** every answer of the web dashboard now carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` and a baseline Content-Security-Policy (`frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'`). Scripts and styles are not restricted yet, so inline scripts and plots keep working.
+
 ## 17.12.6
 
 ### Fixed
