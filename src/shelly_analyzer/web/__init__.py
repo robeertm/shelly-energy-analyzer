@@ -600,13 +600,18 @@ button{{width:100%;padding:10px;border-radius:12px;border:none;background:#6aa7f
     @app.after_request
     def _security_headers(resp):
         # Baseline hardening; setdefault so a route may still choose its own value.
-        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        resp.headers.setdefault("X-Frame-Options", "DENY")
-        resp.headers.setdefault("Referrer-Policy", "same-origin")
-        resp.headers.setdefault(
-            "Content-Security-Policy",
-            "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
-        )
+        # The Plots tab is a same-origin iframe, so frames of our own origin stay
+        # allowed; behind Home Assistant ingress the panel itself is framed by the
+        # proxy, so no frame restriction is sent there.
+        from flask import request as _rq
+        h = resp.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("Referrer-Policy", "same-origin")
+        csp = "base-uri 'self'; object-src 'none'; form-action 'self'"
+        if not _rq.headers.get("X-Ingress-Path"):
+            h.setdefault("X-Frame-Options", "SAMEORIGIN")
+            csp = "frame-ancestors 'self'; " + csp
+        h.setdefault("Content-Security-Policy", csp)
         return resp
 
     @app.after_request

@@ -15306,10 +15306,10 @@ class _Handler(BaseHTTPRequestHandler):
                 pass
         for k, v in (
             ("X-Content-Type-Options", "nosniff"),
-            ("X-Frame-Options", "DENY"),
+            ("X-Frame-Options", "SAMEORIGIN"),
             ("Referrer-Policy", "same-origin"),
             ("Content-Security-Policy",
-             "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"),
+             "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"),
         ):
             if k.lower() not in sent:
                 self.send_header(k, v)
