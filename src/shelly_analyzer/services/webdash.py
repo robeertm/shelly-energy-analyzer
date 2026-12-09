@@ -2264,9 +2264,22 @@ _HTML_TEMPLATE = """<!doctype html>
       a.btn, a.btn-sm, .btn-sm {{ min-height:44px; display:inline-flex; align-items:center; justify-content:center; }}
       table.fit-table select {{ width:92px; max-width:100%; min-width:0; text-overflow:ellipsis; padding:4px 2px; }}
       /* Last card of an odd metric row spans the full width (no half row) */
-      .metric-grid > .metric-card:last-child:nth-child(odd) {{ grid-column: 1 / -1; }}
-      .nilm-metrics > .nilm-metric-card:last-child:nth-child(odd) {{ grid-column: 1 / -1; }}
+      .metric-grid > :last-child:nth-child(odd) {{ grid-column: 1 / -1; }}
+      .nilm-metrics > :last-child:nth-child(odd) {{ grid-column: 1 / -1; }}
       #update-banner {{ min-height:44px; box-sizing:border-box; display:flex; align-items:center; flex-wrap:wrap; }}
+    }}
+    /* Wide screens: pick the column count from the card count so the last row is never a single card */
+    @media (min-width: 600px) {{
+      .metric-grid:has(> :nth-child(5):last-child), .nilm-metrics:has(> :nth-child(5):last-child) {{ grid-template-columns: repeat(5,1fr); }}
+      .metric-grid:has(> :nth-child(3):last-child), .nilm-metrics:has(> :nth-child(3):last-child),
+      .metric-grid:has(> :nth-child(6):last-child), .nilm-metrics:has(> :nth-child(6):last-child),
+      .metric-grid:has(> :nth-child(9):last-child), .nilm-metrics:has(> :nth-child(9):last-child) {{ grid-template-columns: repeat(3,1fr); }}
+    }}
+    @media (min-width: 560px) and (max-width: 959px) {{
+      .nilm-pattern-grid > :last-child:nth-child(odd) {{ grid-column: 1 / -1; }}
+    }}
+    @media (min-width: 960px) {{
+      .nilm-pattern-grid > :last-child:nth-child(3n+1) {{ grid-column: 1 / -1; }}
     }}
     .nilm-two-col {{
       display: grid;
@@ -14693,6 +14706,8 @@ _CONTROL_TEMPLATE = """<!doctype html>
       select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=color]) {{
         font-size: 16px !important;
       }}
+      button, select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=color]) {{ box-sizing: border-box; }}
+      a.navlink {{ padding: 6px 16px; }}
       input[type=checkbox], input[type=radio] {{ width: 22px; height: 22px; }}
       label:has(> input[type=checkbox]), label:has(> input[type=radio]) {{ min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }}
     }}
@@ -14771,6 +14786,12 @@ _CONTROL_TEMPLATE = """<!doctype html>
         <div class="thumbs" id="plot_thumbs"></div>
       </div>
 
+      <div class="card">
+        <h2>{web_control_jobs}</h2>
+        <div class="meta">{web_control_jobs_meta}</div>
+        <div class="jobslist" id="jobs"></div>
+      </div>
+
       <div class="card export-card">
         <h2>{web_control_export}</h2>
         <div class="export-sections">
@@ -14834,12 +14855,6 @@ _CONTROL_TEMPLATE = """<!doctype html>
             <div class="ctrl-exp-ph" id="ctrl_export_ph" style="color:var(--muted);font-size:12px;text-align:center;padding:12px 0">{web_control_export_no_preview}</div>
           </div>
         </div>
-      </div>
-
-      <div class="card">
-        <h2>{web_control_jobs}</h2>
-        <div class="meta">{web_control_jobs_meta}</div>
-        <div class="jobslist" id="jobs"></div>
       </div>
     </div>
   </div>

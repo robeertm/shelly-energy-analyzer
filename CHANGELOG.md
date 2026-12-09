@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **No lone card in the last row (phone and wide):** a live re-check of the older review findings on 17.12.7 found the table heads, raw identifiers, tap targets and the duplicate-card report already gone, and five remaining half-rows. On a phone the odd last card of the weather, NILM and metric rows now spans the full width whatever its class; on wide screens the column count follows the card count (3, 5, 6 and 9 cards no longer leave one card alone in the last row, e.g. the EV log overview and the weather zone cards), and the NILM pattern grid lets a lone last pattern span the row.
+- **Control page:** the Jobs card now sits next to the Plots card instead of alone in a half-empty last row, and on a phone fields, selects and buttons are exactly 44 px high (border-box) so a row of input and button ends on one edge; the three header links are pill-shaped instead of near-circular.
+
 ## 17.12.7
 
 ### Security
