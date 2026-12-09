@@ -14596,7 +14596,7 @@ _CONTROL_TEMPLATE = """<!doctype html>
       background: var(--chipbg);
     }}
     a.navlink.active {{ color: var(--fg); border-color: rgba(106,167,255,0.35); }}
-    @media (pointer: coarse), (max-width: 520px) {{ a.navlink {{ min-height:44px; min-width:44px; justify-content:center; display:inline-flex; align-items:center; }} }}
+    @media (pointer: coarse), (max-width: 520px) {{ a.navlink {{ min-height:44px; min-width:44px; box-sizing:border-box; justify-content:center; display:inline-flex; align-items:center; }} }}
     .grid {{ display:grid; grid-template-columns: 1fr; gap: 10px; }}
     @media (min-width: 900px) {{ .grid {{ grid-template-columns: 1fr 1fr; }} }}
     .card {{

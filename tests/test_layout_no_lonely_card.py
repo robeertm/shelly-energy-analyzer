@@ -40,3 +40,5 @@ def test_control_page_pairs_cards_and_levels_phone_controls():
     # phone: controls are 44 px including padding (border-box), so a row of field + button has equal bottoms
     assert "{{ box-sizing: border-box; }}" in ctl
     assert "a.navlink {{ padding: 6px 16px; }}" in ctl
+    # coarse pointer: 44 px minimum height includes the padding (no 58 px pills)
+    assert "min-height:44px; min-width:44px; box-sizing:border-box;" in ctl
