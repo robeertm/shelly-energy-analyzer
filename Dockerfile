@@ -6,6 +6,15 @@
 # mount — the image carries code, never state.
 FROM python:3.12-slim
 
+# Fresh base layer: the OS packages of the base image are upgraded on every
+# build whose BASE_REFRESH value changes. The value comes from the build
+# (CI date / week stamp), never fixed here; "none" keeps the cached layer.
+ARG BASE_REFRESH=none
+RUN echo "base refresh: ${BASE_REFRESH}" \
+ && apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade \
+ && apt-get clean && rm -rf /var/lib/apt/lists/*
+
 LABEL org.opencontainers.image.title="Shelly Energy Analyzer" \
       org.opencontainers.image.description="Polls Shelly meters, keeps the history, publishes to MQTT for Home Assistant and serves a live dashboard." \
       org.opencontainers.image.source="https://github.com/robeertm/shelly-energy-analyzer"

@@ -1,5 +1,11 @@
 # Changelog
 
+## 17.12.9
+
+### Changed
+
+- **Fresh base image on every build.** The Dockerfile upgrades the operating-system packages of the Python base image (`BASE_REFRESH` build argument, set to the build date by the image workflow), so a rebuild no longer ships an old cached base layer. No change to the app itself.
+
 ## 17.12.8
 
 ### Fixed

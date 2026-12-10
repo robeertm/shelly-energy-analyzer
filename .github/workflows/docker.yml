@@ -143,11 +143,16 @@ jobs:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Base refresh stamp
+        id: refresh
+        run: echo "value=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@v6
         with:
           context: .
+          build-args: BASE_REFRESH=${{ steps.refresh.outputs.value }}
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=ghcr.io/${{ needs.prepare.outputs.slug }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.arch }}
