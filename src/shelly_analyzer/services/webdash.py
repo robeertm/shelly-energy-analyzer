@@ -1746,6 +1746,8 @@ _HTML_TEMPLATE = """<!doctype html>
       text-transform: uppercase;
       letter-spacing: .5px;
       margin-bottom: 4px;
+      overflow-wrap: break-word;
+      hyphens: auto;
     }}
     .metric-value {{
       font-size: 22px;
@@ -2250,7 +2252,7 @@ _HTML_TEMPLATE = """<!doctype html>
       #pane-costs table.balance-table td:not(:first-child) {{ white-space:nowrap; }}
       /* The Aurora skin turns every pane table into a self-scrolling block; this one has to be a real table that fits. */
       #pane-costs table.balance-table {{ display:table; table-layout:fixed; white-space:normal; overflow:visible; }}
-      #pane-costs table.balance-table th:first-child, #pane-costs table.balance-table td:first-child {{ width:24%; white-space:normal; overflow-wrap:anywhere; hyphens:manual; }}
+      #pane-costs table.balance-table th:first-child, #pane-costs table.balance-table td:first-child {{ width:24%; white-space:normal; overflow-wrap:break-word; hyphens:auto; }}
       #pane-costs table.balance-table th:not(:first-child) {{ font-size:9px; white-space:normal; overflow-wrap:anywhere; overflow:visible; }}
       #pane-costs table.balance-table td:not(:first-child) {{ overflow:hidden; text-overflow:clip; }}
       .solar-fc-table {{ font-size:11px; }}

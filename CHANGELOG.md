@@ -1,5 +1,12 @@
 # Changelog
 
+## 17.12.11
+
+### Fixed
+
+- **Long German/Russian labels no longer break mid-word on phones.** Key-figure labels (for example "Self-consumption rate") and the first column of the energy-balance table now carry soft hyphens (German) and wrap at word boundaries instead of splitting inside a word.
+- **Heatmap card "Daily avg" (German)** read "Ø TAGES-Ø" (double symbol); it now reads "Tagesschnitt".
+
 ## 17.12.10
 
 ### Changed

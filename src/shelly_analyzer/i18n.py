@@ -948,7 +948,7 @@ _I18N: Dict[str, Dict[str, str]] = {
         "web.costs.balance_title": "Energiebilanz",
         "web.costs.grid_import": "Netzbezug",
         "web.costs.feed_in": "Einspeisung",
-        "web.costs.self_consumption": "Eigenverbrauch",
+        "web.costs.self_consumption": "Eigenver\u00adbrauch",
         "web.costs.battery_out": "Akku-Entladung",
         "web.costs.battery_in": "Akku-Ladung",
         "web.costs.role_grid": "Netzbilanz",
@@ -1144,7 +1144,7 @@ _I18N: Dict[str, Dict[str, str]] = {
 
         # Web: Heatmap tab
         "web.hm.total": "Gesamt",
-        "web.hm.avg_daily": "Tages-\u00f8",
+        "web.hm.avg_daily": "Tagesschnitt",
         "web.hm.days": "Tage",
         "web.hm.peak_hour": "Spitzenstunde",
         "web.hm.weekday": "Wochentag",
@@ -17396,7 +17396,7 @@ _I18N.setdefault("de", {}).update({
     "web.solar.per_day": "pro Tag",
     "web.solar.records": "Rekorde & Wirtschaftlichkeit",
     "web.solar.roundtrip": "Wirkungsgrad",
-    "web.solar.self_rate": "Eigenverbrauchsquote",
+    "web.solar.self_rate": "Eigenverbrauchs\u00adquote",
     "web.solar.self_rate_note": "der Erzeugung behalten",
     "web.solar.set_kwp": "kWp in den Einstellungen setzen für kWh/kWp",
     "web.solar.specific_yield": "Spezifischer Ertrag",
