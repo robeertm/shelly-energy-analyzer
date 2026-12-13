@@ -27,7 +27,7 @@ The container image (see `Dockerfile`) additionally contains:
 - **Debian packages** of the base image and the build tools installed with
   `apt-get` — each under its own licence, see `/usr/share/doc/<package>/copyright`
   inside the image
-- **Tailscale 1.102.4** (`tailscaled`, `tailscale`) — BSD 3-Clause License,
+- **Tailscale 1.106.5** (`tailscaled`, `tailscale`) — BSD 3-Clause License,
   Copyright (c) Tailscale Inc & AUTHORS, <https://github.com/tailscale/tailscale>
   (downloaded at build time from the publisher, pinned to a fixed version)
 

@@ -57,7 +57,7 @@ RUN apt-get update \
 # push, but Tailscale stays on exactly this number. A build that pulls "the
 # newest" is not repeatable and would let a bad release in silently.
 ARG TARGETARCH
-ARG TAILSCALE_VERSION=1.102.4
+ARG TAILSCALE_VERSION=1.106.5
 RUN set -eux; \
     curl -fsSL "https://pkgs.tailscale.com/stable/tailscale_${TAILSCALE_VERSION}_${TARGETARCH}.tgz" \
       -o /tmp/ts.tgz; \

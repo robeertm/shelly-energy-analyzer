@@ -1,5 +1,11 @@
 # Changelog
 
+## 17.12.10
+
+### Changed
+
+- **Tailscale in the container image raised from 1.102.4 to 1.106.5** (pinned build argument, no change to the app itself).
+
 ## 17.12.9
 
 ### Changed
