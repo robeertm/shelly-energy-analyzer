@@ -182,7 +182,7 @@ def test_dashboard_figures_use_the_page_language(lang):
     r = _page(lang, PAGE_TAIL)
     dec = EXPECT[lang]
     assert _plain(r["fmt"]).endswith(dec + "24 kWh"), r["fmt"]
-    assert NNBSP in r["fmt"] or " " in r["fmt"]
+    assert "\u2009" in r["fmt"]   # card values: a thin space that may wrap in a narrow card
     assert r["fmt_none"] == "—"
     assert r["fv_small"].startswith("1" + dec + "23"), r["fv_small"]
     assert r["fv_mid"].startswith("12" + dec + "3"), r["fv_mid"]

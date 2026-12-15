@@ -4951,7 +4951,10 @@ function pwrClass(w) {{
 }}
 function fmt(v, dec, unit) {{
   if (v === null || v === undefined || isNaN(v)) return '—';
-  return v.nf(dec) + (unit ? '\u202f' + unit : '');
+  // Card values: a THIN space (U+2009) between number and unit. Unlike the
+  // no-break variant it may wrap in a narrow card, so a long figure drops its
+  // unit to the next line instead of running over the neighbour.
+  return v.nf(dec) + (unit ? '\u2009' + unit : '');
 }}
 // Direction colour for the PV/battery tiles: green = producing / charging,
 // red = discharging. PV is always green; other devices keep the default colour.
