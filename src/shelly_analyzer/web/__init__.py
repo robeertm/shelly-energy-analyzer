@@ -146,7 +146,7 @@ _SKIN_DIR = Path(__file__).parent / "static"
 
 def skin_asset(name: str) -> bytes:
     """Read one skin asset (``aurora.css`` / ``aurora.js``) from disk."""
-    if name not in ("aurora.css", "aurora.js", "units.js"):
+    if name not in ("aurora.css", "aurora.js", "units.js", "numfmt.js"):
         raise FileNotFoundError(name)
     return (_SKIN_DIR / name).read_bytes()
 
@@ -159,6 +159,27 @@ def active_skin(state: Any) -> str:
     except Exception:
         return "classic"
     return "aurora" if val == "aurora" else "classic"
+
+
+_NUMFMT_JS: Optional[str] = None
+
+
+def _inject_numfmt(html: str) -> str:
+    """Put ``static/numfmt.js`` inline at the very top of <head>.
+
+    It defines ``window.seaFmt`` (and ``Number#nf``): numbers, dates and times in
+    the language of ``<html lang>``.  Inline and first, so every script of the
+    page, including the ones in the body, can call it while the page is built."""
+    global _NUMFMT_JS
+    if "window.seaFmt" in html:
+        return html
+    if _NUMFMT_JS is None:
+        _NUMFMT_JS = (_SKIN_DIR / "numfmt.js").read_text(encoding="utf-8")
+    tag = "<script>" + _NUMFMT_JS.replace("</", "<\\/") + "</script>"
+    m = re.search(r"<head[^>]*>", html)
+    if m:
+        return html[:m.end()] + tag + html[m.end():]
+    return tag + html
 
 
 def _inject_units(html: str) -> str:
@@ -342,7 +363,7 @@ def _render_dashboard_html(state: "AppState") -> bytes:
     # extra icon injection is needed here — there was previously a 🔧
     # button alongside ⚙ which doubled up after v16.17.0.
     return inject_base_path(
-        _inject_version_badge(_inject_units(_inject_skin(rendered, active_skin(state)))), "/"
+        _inject_version_badge(_inject_units(_inject_numfmt(_inject_skin(rendered, active_skin(state))))), "/"
     ).encode("utf-8")
 
 
@@ -398,7 +419,7 @@ def _render_control_html(state: "AppState") -> bytes:
     }
     rendered = _render_template(tpl, values)
     return inject_base_path(
-        _inject_version_badge(_inject_units(_inject_skin(rendered, active_skin(state)))), "/control"
+        _inject_version_badge(_inject_units(_inject_numfmt(_inject_skin(rendered, active_skin(state))))), "/control"
     ).encode("utf-8")
 
 
@@ -453,7 +474,7 @@ def _render_plots_html(state: "AppState") -> bytes:
     # No version badge in plots — it's embedded as an iframe in the dashboard
     # which already has its own badge, resulting in a duplicate.
     return inject_base_path(
-        _inject_units(_inject_skin(rendered, active_skin(state))), "/plots"
+        _inject_units(_inject_numfmt(_inject_skin(rendered, active_skin(state)))), "/plots"
     ).encode("utf-8")
 
 

@@ -1527,8 +1527,8 @@ function _wpRender(d, size, isDark, sh) {
   const w = dims[size]||dims.medium;
   const h = minH[size]||minH.medium;
 
-  const fmt = (v,dec) => v==null ? "–" : Number(v).toFixed(dec);
-  const fmtTime = (ts) => { if(!ts) return ""; const dt=new Date(ts*1000); return ("0"+dt.getHours()).slice(-2)+":"+("0"+dt.getMinutes()).slice(-2); };
+  const fmt = (v,dec) => v==null ? "–" : Number(v).nf(dec);
+  const fmtTime = (ts) => { if(!ts) return ""; return seaFmt.time(new Date(ts*1000)); };
 
   const spotDelta = (d.spot_enabled && d.spot_ct!=null) ? d.spot_ct - d.fixed_ct : null;
   const spotCol = spotDelta!=null ? (spotDelta<=0?"#4caf50":"#e53935") : muted;
@@ -1552,9 +1552,9 @@ function _wpRender(d, size, isDark, sh) {
     if (sh("power")) html += '<div style="font-size:22px;font-weight:700;color:'+fg+'">'+fmt(d.power_w,0)+' W</div>';
     if (sh("today")) html += '<div style="font-size:10px;color:'+muted+'">Today: '+fmt(d.today_kwh,1)+' kWh · '+fmt(d.today_eur,2)+' €</div><div style="height:4px"></div>';
     if (sh("spot_price") && d.spot_enabled && d.spot_ct!=null)
-      html += '<div style="font-size:13px;font-weight:700;color:'+spotCol+'">'+d.spot_ct.toFixed(1)+' ct '+spotArrow+spotSign+(spotDelta!=null?spotDelta.toFixed(1):"")+'</div>';
+      html += '<div style="font-size:13px;font-weight:700;color:'+spotCol+'">'+d.spot_ct.nf(1)+' ct '+spotArrow+spotSign+(spotDelta!=null?spotDelta.nf(1):"")+'</div>';
     if (sh("co2") && d.co2_enabled && d.co2_current!=null)
-      html += '<div style="height:2px"></div><div style="font-size:10px;font-weight:500;color:'+co2c+'">🌿 '+d.co2_current.toFixed(0)+' g/kWh</div>';
+      html += '<div style="height:2px"></div><div style="font-size:10px;font-weight:500;color:'+co2c+'">🌿 '+d.co2_current.nf(0)+' g/kWh</div>';
     html += '<div style="flex:1"></div>';
     html += '<div style="font-size:8px;color:'+muted+'">'+fmtTime(d.ts)+'</div>';
   }
@@ -1566,9 +1566,9 @@ function _wpRender(d, size, isDark, sh) {
     html += '<div style="flex:1">';
     if (sh("power")) html += '<div style="font-size:18px;font-weight:700;color:'+fg+'">'+fmt(d.power_w,0)+' W</div>';
     if (sh("spot_price") && d.spot_enabled && d.spot_ct!=null)
-      html += '<div style="font-size:11px;font-weight:700;color:'+spotCol+'">'+d.spot_ct.toFixed(1)+' ct '+spotArrow+spotSign+(spotDelta!=null?spotDelta.toFixed(1):"")+'</div>';
+      html += '<div style="font-size:11px;font-weight:700;color:'+spotCol+'">'+d.spot_ct.nf(1)+' ct '+spotArrow+spotSign+(spotDelta!=null?spotDelta.nf(1):"")+'</div>';
     if (sh("co2") && d.co2_enabled && d.co2_current!=null)
-      html += '<div style="font-size:10px;font-weight:700;color:'+co2c+'">CO₂ '+d.co2_current.toFixed(0)+' g/kWh</div>';
+      html += '<div style="font-size:10px;font-weight:700;color:'+co2c+'">CO₂ '+d.co2_current.nf(0)+' g/kWh</div>';
     html += '</div><div>';
     if (sh("today")) html += '<div style="font-size:10px;font-weight:500;color:'+fg+'">'+fmt(d.today_kwh,1)+' kWh · '+fmt(d.today_eur,2)+' €</div><div style="font-size:8px;color:'+muted+'">Today</div><div style="height:2px"></div>';
     if (sh("month")) html += '<div style="font-size:10px;font-weight:500;color:'+fg+'">'+fmt(d.month_kwh,1)+' kWh · '+fmt(d.month_eur,2)+' €</div><div style="font-size:8px;color:'+muted+'">Month</div>';
@@ -1585,13 +1585,13 @@ function _wpRender(d, size, isDark, sh) {
     html += '<div style="height:6px"></div>';
     if (sh("power")) html += '<div style="font-size:26px;font-weight:700;color:'+fg+'">'+fmt(d.power_w,0)+' W</div><div style="height:4px"></div>';
     if (sh("spot_price") && d.spot_enabled && d.spot_ct!=null) {
-      html += '<div style="font-size:14px;font-weight:700;color:'+spotCol+'">Spot: '+d.spot_ct.toFixed(1)+' ct/kWh '+spotArrow+' '+spotSign+(spotDelta!=null?spotDelta.toFixed(1):"")+' ct</div>';
-      html += '<div style="font-size:10px;color:#2196F3">Fixed: '+d.fixed_ct.toFixed(1)+' ct/kWh</div><div style="height:4px"></div>';
+      html += '<div style="font-size:14px;font-weight:700;color:'+spotCol+'">Spot: '+d.spot_ct.nf(1)+' ct/kWh '+spotArrow+' '+spotSign+(spotDelta!=null?spotDelta.nf(1):"")+' ct</div>';
+      html += '<div style="font-size:10px;color:#2196F3">Fixed: '+d.fixed_ct.nf(1)+' ct/kWh</div><div style="height:4px"></div>';
     }
     if (sh("spot_chart") && d.spot_enabled && d.spot_chart && d.spot_chart.length>2)
       html += _wpMiniChart(d.spot_chart, d.fixed_ct, 300, 55, "spot")+'<div style="height:4px"></div>';
     if (sh("co2") && d.co2_enabled && d.co2_current!=null)
-      html += '<div style="font-size:12px;font-weight:700;color:'+co2c+'">🌿 CO₂: '+d.co2_current.toFixed(0)+' g/kWh</div><div style="height:2px"></div>';
+      html += '<div style="font-size:12px;font-weight:700;color:'+co2c+'">🌿 CO₂: '+d.co2_current.nf(0)+' g/kWh</div><div style="height:2px"></div>';
     if (sh("co2_chart") && d.co2_enabled && d.co2_chart && d.co2_chart.length>2)
       html += _wpMiniChart(d.co2_chart, null, 300, 45, "co2", d.co2_green_thr, d.co2_dirty_thr)+'<div style="height:4px"></div>';
     html += '<div style="display:flex;gap:12px">';
@@ -1667,7 +1667,7 @@ function _wpRender(d, size, isDark, sh) {
     for (let g=0; g<4; g++) {
       const gy = pad.t + pH * (1 - g/3);
       svg += '<line x1="'+pad.l+'" y1="'+gy+'" x2="'+(W-pad.r)+'" y2="'+gy+'" stroke="'+gridCol+'" stroke-width="0.5"/>';
-      const lbl = (maxV * g / 3).toFixed(maxV<10?1:0);
+      const lbl = (maxV * g / 3).nf(maxV<10?1:0);
       svg += '<text x="'+(pad.l-3)+'" y="'+(gy+3)+'" font-size="7" fill="'+labelCol+'" text-anchor="end">'+lbl+'</text>';
     }
 
@@ -2283,8 +2283,8 @@ async function refreshAutoRulesStatus() {
       }[d.decision] || d.decision;
       let block = "";
       if (d.block_start_ts && d.block_end_ts) {
-        const fmt = (ts) => { const t = new Date(ts*1000); return ("0"+t.getHours()).slice(-2)+":"+("0"+t.getMinutes()).slice(-2); };
-        const avg = (d.block_avg_ct != null) ? d.block_avg_ct.toFixed(2) : "?";
+        const fmt = (ts) => seaFmt.time(new Date(ts*1000));
+        const avg = (d.block_avg_ct != null) ? d.block_avg_ct.nf(2) : "?";
         block = ` · Block ${fmt(d.block_start_ts)}–${fmt(d.block_end_ts)} @ ${avg} ct/kWh`;
       }
       const errInfo = d.last_error ? ` · <span style="color:var(--danger)">⚠ ${esc(d.last_error)}</span>` : "";
@@ -2428,8 +2428,8 @@ function _bfsRecompute() {
     const frac = total > 0 ? (v / total) : 0;
     const normCell = document.querySelector('[data-bfs-norm="' + key.replace(/"/g, '\\"') + '"]');
     const eurCell  = document.querySelector('[data-bfs-eur="'  + key.replace(/"/g, '\\"') + '"]');
-    if (normCell) normCell.textContent = (frac * 100).toFixed(1) + " %";
-    if (eurCell)  eurCell.textContent  = (frac * baseNet).toFixed(2) + " €";
+    if (normCell) normCell.textContent = (frac * 100).nf(1) + " %";
+    if (eurCell)  eurCell.textContent  = (frac * baseNet).nf(2) + " €";
   });
 }
 
@@ -2557,9 +2557,9 @@ var _toolsSelected = new Set();
 function _toolsFmtSize(b) {
   b = Number(b) || 0;
   if (b < 1024) return b + ' B';
-  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
-  if (b < 1024*1024*1024) return (b/1024/1024).toFixed(1) + ' MB';
-  return (b/1024/1024/1024).toFixed(2) + ' GB';
+  if (b < 1024*1024) return (b/1024).nf(1) + ' KB';
+  if (b < 1024*1024*1024) return (b/1024/1024).nf(1) + ' MB';
+  return (b/1024/1024/1024).nf(2) + ' GB';
 }
 function _toolsFmtMtime(ts) {
   if (!ts) return '–';
@@ -2849,8 +2849,8 @@ async function loadSSLStatus() {
     const willRenew = j.will_renew
       ? `<div style="margin-top:4px;color:var(--warn,#eab308)">♻ ${T("settings.ssl.will_renew_msg","Will be renewed automatically on next start")}</div>`
       : "";
-    const nb = c.not_before ? new Date(c.not_before).toLocaleDateString() : "?";
-    const na = c.not_after ? new Date(c.not_after).toLocaleDateString() : "?";
+    const nb = c.not_before ? seaFmt.date(new Date(c.not_before)) : "?";
+    const na = c.not_after ? seaFmt.date(new Date(c.not_after)) : "?";
     el.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px">
         ${httpsBadge} · <span>${T("settings.ssl.mode","SSL-Modus")}: <strong>${esc(modeLabel)}</strong></span> · ${typeBadge}
@@ -3075,7 +3075,7 @@ async function runHealthCheck() {
         <div>${updBtn}</div>
       </div>`;
     }).join("");
-    el.innerHTML = rows + `<p class="hint" style="margin-top:8px">Aktualisiert: ${new Date(j.ts*1000).toLocaleTimeString()}</p>`;
+    el.innerHTML = rows + `<p class="hint" style="margin-top:8px">Aktualisiert: ${seaFmt.timeSec(new Date(j.ts*1000))}</p>`;
   } catch(e) { el.innerHTML = `<p class="hint">${T("settings.toast.error","Error: {err}",{err:e.message})}</p>`; }
 }
 
@@ -3238,7 +3238,7 @@ function renderAll() {
   fetch(seaUrl("/api/data/stats")).then(r=>r.json()).then(s=>{
     if (!s.ok) return;
     const el = $("#about-stats");
-    if (el) el.innerHTML = `Datenbank: ${s.db_size_mb} MB · Samples: ${(s.samples_rows||0).toLocaleString()} · Stunden: ${(s.hourly_energy_rows||0).toLocaleString()}`;
+    if (el) el.innerHTML = `Datenbank: ${s.db_size_mb} MB · Samples: ${(s.samples_rows||0).nf(0)} · Stunden: ${(s.hourly_energy_rows||0).nf(0)}`;
   }).catch(()=>{});
   // Load alert rules
   loadAlerts();
@@ -3455,8 +3455,8 @@ async function importUrdb() {
       ? T("settings.urdb.tou_on","TOU on, {n} windows",{n:j.windows})
       : T("settings.urdb.tou_off","one price all day, TOU off");
     toast("✓ " + T("settings.toast.urdb_imported","{rate}: {price}/kWh, base fee {fee}/year, {tou} ({month})",
-      {rate:(j.utility||"") + " – " + (j.name||""), price:Number(j.price).toFixed(5),
-       fee:Number(j.base_fee).toFixed(2), tou:touTxt, month:j.month}));
+      {rate:(j.utility||"") + " – " + (j.name||""), price:Number(j.price).nf(5),
+       fee:Number(j.base_fee).nf(2), tou:touTxt, month:j.month}));
     cfg = await fetch(seaUrl("/api/settings")).then(x=>x.json());
     ["pricing", "tou"].forEach(id => {
       const secEl = document.getElementById("sec-" + id);

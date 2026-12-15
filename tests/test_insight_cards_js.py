@@ -83,7 +83,7 @@ def test_pv_card_shows_what_the_strip_shows():
     pv = _cards()["pv"]
     assert pv, "the PV card did not build at all"
     assert "error" not in pv, pv
-    assert pv["value"] == "1.22 kW", pv["value"]
+    assert pv["value"] == "1.22\u202fkW", pv["value"]
 
 
 def test_pv_card_is_not_zero_when_the_solar_payload_has_no_pv_meter():

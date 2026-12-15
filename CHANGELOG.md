@@ -1,5 +1,17 @@
 # Changelog
 
+## 17.13.0
+
+### Changed
+
+- **Numbers, dates and times now follow the language of the page.** Every figure on the dashboard, the plots, the control page, the settings, the setup wizard and the widget was written with `toFixed` (always a dot) and, for dates and clocks, with the browser's language or a fixed 24-hour pattern. One small script (`static/numfmt.js`, injected first into every page) now formats through `Intl` with the app language: `6.151,24` in German, `6,151.24` in English, `6 151,24` in French, Russian and Czech, with the same digits and rounding as before (only the separators change, so a total still equals the sum of its parts). Units are joined to the number with a narrow no-break space (`6,15 kWh`, `12,3 ct/kWh`, `35 %`), so a value and its unit never part at a line break.
+- **Dates and clock times in the language's own format:** `15.12.2026` / `12/15/2026` / `15/12/2026`, 24 h or `2:05 PM` as the language writes it; calendar days that the server sends as `2026-12-15` (best day, peak day, solar range, heatmap tooltips, tariff start) and hours as `07:00` are converted too. Plotly axes use the language's decimal and thousands separators and date pattern.
+- Technical values (SVG geometry, CSS widths, colours, input values, API parameters) keep the plain dot on purpose.
+
+### Added
+
+- `tests/test_numfmt.py`: the helper in all nine languages (separators, grouping, same digits as `toFixed`, dates, clocks), the real dashboard script in node, and a guard that no display `toFixed` or language-less `toLocale*String()` comes back.
+
 ## 17.12.11
 
 ### Fixed

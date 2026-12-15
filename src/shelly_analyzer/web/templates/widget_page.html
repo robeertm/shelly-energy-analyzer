@@ -70,11 +70,11 @@ async function load() {
 function render(d) {
   const S = d.show || {};
   const sh = (k) => S[k] !== false;
-  const fmt = (v,n) => v == null ? "–" : Number(v).toFixed(n);
+  const fmt = (v,n) => v == null ? "–" : Number(v).nf(n);
   const fmtTime = (ts) => {
     if (!ts) return "";
     const dt = new Date(ts * 1000);
-    return ("0"+dt.getHours()).slice(-2) + ":" + ("0"+dt.getMinutes()).slice(-2);
+    return seaFmt.time(dt);
   };
 
   let h = '<div class="widget">';
@@ -89,13 +89,13 @@ function render(d) {
     const col = delta <= 0 ? "var(--green)" : "var(--red)";
     const arrow = delta > 0 ? "&#9650;" : "&#9660;";
     const sign = delta > 0 ? "+" : "";
-    h += '<div class="spot" style="color:' + col + '">' + d.spot_ct.toFixed(1) + ' ct/kWh ' + arrow + ' ' + sign + delta.toFixed(1) + ' ct</div>';
-    h += '<div style="font-size:10px;color:var(--blue)">Fixed: ' + d.fixed_ct.toFixed(1) + ' ct/kWh</div>';
+    h += '<div class="spot" style="color:' + col + '">' + d.spot_ct.nf(1) + ' ct/kWh ' + arrow + ' ' + sign + delta.nf(1) + ' ct</div>';
+    h += '<div style="font-size:10px;color:var(--blue)">Fixed: ' + d.fixed_ct.nf(1) + ' ct/kWh</div>';
   }
 
   if (sh("co2") && d.co2_enabled && d.co2_current != null) {
     const co2c = co2Color(d.co2_current, d.co2_green_thr, d.co2_dirty_thr);
-    h += '<div class="co2" style="color:' + co2c + '">&#127807; CO&#8322; ' + d.co2_current.toFixed(0) + ' g/kWh</div>';
+    h += '<div class="co2" style="color:' + co2c + '">&#127807; CO&#8322; ' + d.co2_current.nf(0) + ' g/kWh</div>';
   }
 
   h += '<div class="row">';

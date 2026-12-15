@@ -230,7 +230,10 @@ def test_tick_and_value_format_in_node():
                 continue
             i += 1
         fns.append(js[a:i].replace("{{", "{").replace("}}", "}").replace("\\\\u", "\\u"))
-    prog = "\n".join(fns) + r"""
+    numfmt = (Path(__file__).resolve().parents[1] / "src" / "shelly_analyzer" / "web" / "static"
+              / "numfmt.js").read_text(encoding="utf-8")
+    prog = ("globalThis.window = globalThis; globalThis.document = {documentElement: {lang: 'en'}};\n"
+            + numfmt + "\n" + "\n".join(fns)) + r"""
 const out = {
   ticks_small: [1,2,3,4].map(i => _wxKwhTick(0.0044 * i / 4, 0.0044 / 4)),
   ticks_home: [1,2,3,4].map(i => _wxKwhTick(0.33 * i / 4, 0.33 / 4)),

@@ -479,7 +479,7 @@ function renderDone(stage){
   items.push(sumItem('&#127760;', T('setup.step.language','Language')+': '+chosenLanguage+' / '+chosenTheme, true));
   items.push(sumItem('&#128268;', demoMode?T('setup.done.demo','Demo mode: {n} devices',{n:addedDevices.length}):T('setup.done.real_devices','{n} real devices',{n:addedDevices.length}), true));
   items.push(sumItem('&#9878;&#65039;', mainMeter.saved ? T('setup.done.mainmeter','Main meter: {name}{r}',{name:mainMeter.name, r:(mainMeter.kwh!=null?(' &middot; '+mainMeter.kwh+' kWh'):'')}) : T('setup.done.mainmeter_off','Main meter: not set'), completed.mainmeter));
-  items.push(sumItem('&#128176;', T('setup.done.tariff','Tariff: {p} EUR/kWh + {b} EUR/year',{p:pricing.price.toFixed(4),b:pricing.base.toFixed(2)}), completed.pricing));
+  items.push(sumItem('&#128176;', T('setup.done.tariff','Tariff: {p} EUR/kWh + {b} EUR/year',{p:pricing.price.nf(4),b:pricing.base.nf(2)}), completed.pricing));
   items.push(sumItem('&#9889;', T('setup.done.spot','Spot prices: {s}',{s: spot.enabled ? spot.zone : T('setup.done.off','off')}), completed.spot));
   items.push(sumItem('&#127807;', T('setup.done.co2','CO2 tracking: {s}',{s: co2.enabled ? co2.zone : T('setup.done.off','off')}), completed.co2));
   items.push(sumItem('&#9728;', T('setup.done.solar','Solar: {s}',{s: solar.enabled ? (solar.kw_peak+' kWp') : T('setup.done.off','off')}), completed.solar));

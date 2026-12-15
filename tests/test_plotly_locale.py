@@ -63,7 +63,11 @@ def _locale_js() -> str:
     start = src.index("function _plotlyLocaleFormat(") if "function _plotlyLocaleFormat(" in src \
         else src.index("function _registerPlotlyLocale(")
     end = src.index("function refreshDevChipStyles(")
-    return src[start:end]
+    numfmt = os.path.join(os.path.dirname(__file__), "..", "src", "shelly_analyzer",
+                          "web", "static", "numfmt.js")
+    with open(numfmt, encoding="utf-8") as fh:
+        # the page gets window.seaFmt injected into <head> before its own scripts
+        return fh.read() + "\n" + src[start:end]
 
 
 # Plotly's getFormatObj (src/plots/plots.js), reduced to the registry part.

@@ -59,11 +59,11 @@ def index():
 @bp.route("/setup")
 def setup_page():
     from pathlib import Path
-    from shelly_analyzer.web import _inject_version_badge, _inject_skin, active_skin
+    from shelly_analyzer.web import _inject_version_badge, _inject_skin, _inject_numfmt, active_skin
     tpl = Path(__file__).parent.parent / "templates" / "setup.html"
     if tpl.exists():
         html = inject_base_path(_inject_version_badge(
-            _inject_skin(tpl.read_text(encoding="utf-8"), active_skin(_get_state()))), '/setup')
+            _inject_numfmt(_inject_skin(tpl.read_text(encoding="utf-8"), active_skin(_get_state())))), '/setup')
         resp = Response(html.encode("utf-8"), content_type="text/html; charset=utf-8")
         resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         return resp
@@ -87,11 +87,11 @@ def control(subpath=None):
 @bp.route("/settings")
 def settings_page():
     from pathlib import Path
-    from shelly_analyzer.web import _inject_version_badge, _inject_skin, active_skin
+    from shelly_analyzer.web import _inject_version_badge, _inject_skin, _inject_numfmt, active_skin
     tpl = Path(__file__).parent.parent / "templates" / "settings.html"
     if tpl.exists():
         html = inject_base_path(_inject_version_badge(
-            _inject_skin(tpl.read_text(encoding="utf-8"), active_skin(_get_state()))), '/settings')
+            _inject_numfmt(_inject_skin(tpl.read_text(encoding="utf-8"), active_skin(_get_state())))), '/settings')
         resp = Response(html.encode("utf-8"), content_type="text/html; charset=utf-8")
         resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         return resp
@@ -159,7 +159,13 @@ def widget_page():
     from pathlib import Path
     tpl = Path(__file__).parent.parent / "templates" / "widget_page.html"
     if tpl.exists():
-        html = inject_base_path(tpl.read_text(encoding="utf-8"), "/w")
+        from shelly_analyzer.web import _inject_numfmt
+        raw = tpl.read_text(encoding="utf-8")
+        try:
+            raw = raw.replace('<html lang="en">', '<html lang="%s">' % _get_state().lang, 1)
+        except Exception:
+            pass
+        html = inject_base_path(_inject_numfmt(raw), "/w")
         resp = Response(html.encode("utf-8"), content_type="text/html; charset=utf-8")
         resp.headers["Cache-Control"] = "no-store"
         return resp

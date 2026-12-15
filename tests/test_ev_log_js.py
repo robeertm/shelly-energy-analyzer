@@ -49,7 +49,12 @@ def _script() -> str:
     blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
     main = max(blocks, key=len)
     assert len(main) > 100_000, f"main script block is only {len(main)} bytes"
-    return main
+    # The real page gets window.seaFmt (numbers, dates, times in the page
+    # language) injected into <head> before this script; do the same here.
+    numfmt = os.path.join(os.path.dirname(__file__), "..", "src", "shelly_analyzer",
+                          "web", "static", "numfmt.js")
+    with open(numfmt, encoding="utf-8") as fh:
+        return fh.read() + "\n" + main
 
 
 HARNESS = r"""

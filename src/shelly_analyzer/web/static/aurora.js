@@ -692,7 +692,7 @@
     el.__auVal = to;
     var d = decimals == null ? 0 : decimals;
     function put(v) {
-      el.textContent = unitless ? String(Math.round(v)) : v.toFixed(d);
+      el.textContent = unitless ? String(Math.round(v)) : v.nf(d);
     }
     if (!isFinite(from) || REDUCED || Math.abs(to - from) < Math.pow(10, -d) / 2) {
       put(to);
@@ -927,9 +927,9 @@
     var stats = hero.querySelector("#au-stats");
     if (stats) {
       var html = "";
-      html += stat("kwh", kwh.toFixed(2) + " kWh", T("aurora.stat.today", "Today"));
+      html += stat("kwh", kwh.nf(2) + "\u202fkWh", T("aurora.stat.today", "Today"));
       if (cost > 0) {
-        html += stat("cost", cost.toFixed(2) + " €", T("aurora.stat.cost", "Cost today"));
+        html += stat("cost", cost.nf(2) + "\u202f€", T("aurora.stat.cost", "Cost today"));
       }
       /* The household's own share. `solar_share_now` is the TENANT's — it is
          zero whenever the property imports even a few watts, which read as
