@@ -50,6 +50,9 @@ def test_unknown_intensity_reads_no_data_yet():
                   renderEnergyFlow(empty, host); const b = read();
                   return {a, b};
                 }""", [DAY, EMPTY])
+                # numfmt.js joins number and unit with a narrow no-break space
+                texts = {k: [t.replace("\u202f", " ").replace("\u2009", " ").replace("\u00a0", " ") for t in v]
+                         for k, v in texts.items()}
                 assert texts["a"] == ["1.90 kg", "380 g/kWh"], texts
                 assert texts["b"][0] == "–" and "0 g/kWh" not in " ".join(texts["b"]), texts
                 if shot:
