@@ -9040,7 +9040,7 @@ function _drawSolarMonths(ml) {{
     ctx.fillStyle = SRC_COL.solar; ctx.fillRect(x0, PT + ih - m.pv_kwh / maxV * ih, bw, m.pv_kwh / maxV * ih);
     ctx.fillStyle = '#94a3b8'; ctx.fillRect(x0 + bw, PT + ih - m.load_kwh / maxV * ih, bw, m.load_kwh / maxV * ih);
     ctx.fillStyle = '#60a5fa'; ctx.fillRect(x0 + bw * 2, PT + ih - m.export_kwh / maxV * ih, bw, m.export_kwh / maxV * ih);
-    ctx.globalAlpha = 1; ctx.fillStyle = c.muted; ctx.textAlign = 'center'; ctx.fillText(m.label, x(i) + iw / n / 2, H - 4);
+    ctx.globalAlpha = 1; ctx.fillStyle = c.muted; ctx.textAlign = 'center'; ctx.fillText(m.month ? _monthName(m.month - 1, 'short') : m.label, x(i) + iw / n / 2, H - 4);
   }});
 }}
 
