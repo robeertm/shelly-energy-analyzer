@@ -9042,6 +9042,7 @@ function _drawSolarMonths(ml) {{
     ctx.fillStyle = '#60a5fa'; ctx.fillRect(x0 + bw * 2, PT + ih - m.export_kwh / maxV * ih, bw, m.export_kwh / maxV * ih);
     ctx.globalAlpha = 1; ctx.fillStyle = c.muted; ctx.textAlign = 'center'; var _ml = m.month ? _monthName(m.month - 1, 'short').replace(/\\.$/, '') : m.label;
     // the language's short name may be wider than the slot (Russian, Czech): then the narrow form
+    if (m.month && ctx.measureText(_ml).width > iw / n - 3 && _ml.length > 3) _ml = _ml.slice(0, 3);
     if (m.month && ctx.measureText(_ml).width > iw / n - 3) _ml = _monthName(m.month - 1, 'narrow');
     ctx.fillText(_ml, x(i) + iw / n / 2, H - 4);
   }});
