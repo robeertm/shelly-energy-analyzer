@@ -6736,7 +6736,7 @@ function renderCosts(data, el) {{
     bh += '<tr><td colspan="5" style="border-top:2px solid var(--border,#333);padding:2px"></td></tr>';
     bh += brow('\u2192 ' + t('web.costs.grid_import','Grid import') + ' (\u20ac)', 'grid_import_eur', 2, '\u20ac');
     bh += brow('\u2190 ' + t('web.costs.feed_in','Feed-in') + ' (\u20ac ' + t('web.costs.earned','earned') + ')', 'feed_in_revenue_eur', 2, '\u20ac', 'balance-earn');
-    bh += brow('\u2713 ' + t('web.costs.self_consumption','Self-consumption') + ' (\u20ac ' + t('web.costs.saved','saved') + ')', 'self_consumption_savings_eur', 2, '\u20ac', 'balance-earn');
+    bh += brow('\u2713 ' + t('web.dash.savings','Savings') + ' (\u20ac)', 'savings_eur', 2, '\u20ac', 'balance-earn');
     bh += '<tr class="balance-net" style="font-weight:bold"><td>' + t('web.costs.net_cost','Net electricity cost') + ' (\u20ac)</td>' +
           bcols.map(function(k){{ return '<td style="text-align:right">' + bcell(k,'net_cost_eur',2,'\u20ac') + '</td>'; }}).join('') + '</tr>';
     if (anyTenant) {{
@@ -6744,6 +6744,7 @@ function renderCosts(data, el) {{
     }}
     bh += '</tbody></table></div>';
     bh += '<div class="dev-meta" style="margin-top:6px">' + t('web.costs.feed_in','Feed-in') + ': ' + fmt((data.feed_in_tariff||0)*100, 2) + ' ct/kWh</div>';
+    bh += '<div class="dev-meta" style="margin-top:2px">' + esc(t('web.solar.savings_rule','Savings = PV used directly + battery discharge, × tariff (battery charging counts when it is discharged)')) + '</div>';
     bh += '</div>';
     html += bh;
   }}

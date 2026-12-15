@@ -91,7 +91,8 @@ def _sum_chain(hours: Dict[int, Any]) -> Dict[str, float]:
 
 def compute_solar_overview(db, cfg, period: str = "today", now: Optional[datetime] = None) -> Dict[str, Any]:
     from shelly_analyzer.services.energy_balance import (
-        _resolve_source_keys, build_supply_chain, compute_co2, _series_map)
+        _resolve_source_keys, build_supply_chain, compute_co2, _series_map,
+        household_unit_price, solar_savings)
     now = now or datetime.now(_TZ)
     solar = getattr(cfg, "solar", None)
     grid_key, pv_key, batt_key = _resolve_source_keys(cfg)
@@ -105,10 +106,7 @@ def compute_solar_overview(db, cfg, period: str = "today", now: Optional[datetim
     tot = _sum_chain(chain.hours)
     co2 = compute_co2(db, cfg, s_ts, e_ts, imap, fb, chain=chain)
 
-    try:
-        price = float(cfg.pricing.unit_price_gross())
-    except Exception:
-        price = 0.30
+    price = household_unit_price(cfg, now.date())
     try:
         feed = float(solar.effective_feed_in_for_date(now.date()))
     except Exception:
@@ -116,7 +114,8 @@ def compute_solar_overview(db, cfg, period: str = "today", now: Optional[datetim
 
     pv = tot["pv"]
     self_use = max(0.0, pv - tot["export"])                # production that stayed (incl. what went into the battery)
-    served = tot["direct"] + tot["discharge"]              # what actually served loads without the grid
+    _sv = solar_savings(chain, price)                      # THE savings rule (Costs reads the same)
+    served = _sv["served_kwh"]                             # what actually served loads without the grid
     load = tot["load"]
     autarky = (1.0 - tot["import"] / load) * 100.0 if load > 0 else 0.0
     self_rate = (self_use / pv * 100.0) if pv > 0 else 0.0
@@ -214,7 +213,7 @@ def compute_solar_overview(db, cfg, period: str = "today", now: Optional[datetim
     }
 
     # ── Money ──────────────────────────────────────────────────────────────
-    savings = served * price
+    savings = _sv["savings_eur"]
     revenue = tot["export"] * feed
     grid_cost = tot["import"] * price
     amort = None
@@ -228,7 +227,7 @@ def compute_solar_overview(db, cfg, period: str = "today", now: Optional[datetim
         yday_set = {datetime.fromtimestamp(ts, _TZ).date() for ts in y365.hours}
         ydays_n = len(yday_set)
         scale = _seasonal_scale(yday_set)
-        annual = ((yt["direct"] + yt["discharge"]) * price + yt["export"] * feed) * scale
+        annual = (solar_savings(y365, price)["savings_eur"] + yt["export"] * feed) * scale
         yco2 = compute_co2(db, cfg, ys, int(now.timestamp()), yimap2, yfb2, chain=y365)
         annual_co2 = (yco2.solar_saved_kg + yco2.export_saved_kg) * scale
         amort = {

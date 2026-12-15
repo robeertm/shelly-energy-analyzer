@@ -187,10 +187,8 @@ def compute_solar_forecast(db, cfg, days: int = 7, now: Optional[datetime] = Non
     except Exception:
         pass
 
-    try:
-        price = float(cfg.pricing.unit_price_gross())
-    except Exception:
-        price = 0.30
+    from shelly_analyzer.services.energy_balance import household_unit_price, solar_served_kwh
+    price = household_unit_price(cfg, now.date())
     try:
         feed = float(solar.effective_feed_in_for_date(now.date())) if solar else 0.082
     except Exception:
@@ -256,7 +254,7 @@ def compute_solar_forecast(db, cfg, days: int = 7, now: Optional[datetime] = Non
             "self_consumption_pct": round(((d["direct_kwh"] + d["charge_kwh"]) / d["pv_kwh"] * 100.0) if d["pv_kwh"] > 0 else 0.0, 1),
             "cost_eur": round(d["import_kwh"] * price, 2),
             "revenue_eur": round(d["export_kwh"] * feed, 2),
-            "savings_eur": round((d["direct_kwh"] + d["discharge_kwh"]) * price, 2),
+            "savings_eur": round(solar_served_kwh(d["direct_kwh"], d["discharge_kwh"]) * price, 2),
             "cloud_pct": round(d["cloud_sum"] / d["hours"], 0) if d["hours"] else None,
             "temp_max_c": round(d["temp_max"], 1) if d["temp_max"] > -90 else None,
             "partial": day == today0.strftime("%Y-%m-%d"),
@@ -317,10 +315,8 @@ def compute_solar_outlook(db, cfg, now: Optional[datetime] = None) -> Optional[D
         d["pv"] += hm.pv; d["import"] += hm.gi; d["export"] += hm.ge; d["load"] += hm.load; d["discharge"] += hm.bdis
     n14 = max(1, len(days14))
     avg = {k: sum(v[k] for v in days14.values()) / n14 for k in ("pv", "import", "export", "load", "discharge")}
-    try:
-        price = float(cfg.pricing.unit_price_gross())
-    except Exception:
-        price = 0.30
+    from shelly_analyzer.services.energy_balance import household_unit_price, solar_served_kwh
+    price = household_unit_price(cfg, now.date())
     solar = getattr(cfg, "solar", None)
     try:
         feed = float(solar.effective_feed_in_for_date(now.date())) if solar else 0.082

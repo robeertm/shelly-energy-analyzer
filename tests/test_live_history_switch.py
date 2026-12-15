@@ -623,14 +623,15 @@ def test_the_cost_tab_totals_stay_and_the_plugs_get_their_cards(two_sites):
 
 def test_the_energy_flow_the_co2_and_the_balance_stay(two_sites):
     from shelly_analyzer.services.energy_balance import compute_balance, compute_co2, consumer_keys
-    from shelly_analyzer.services.sankey import compute_sankey
+    from shelly_analyzer.services.energy_flow import compute_energy_flow
+    from shelly_analyzer.services.sankey import sankey_from_flow
     (cfg_a, st_a, _, w0), (cfg_b, st_b, _, _), _, _ = two_sites
     assert consumer_keys(cfg_a) == consumer_keys(cfg_b) == ["house", "wallbox"]
 
-    sa = compute_sankey(st_a.db, cfg_a.devices, cfg_a.solar, "year")
-    sb = compute_sankey(st_b.db, cfg_b.devices, cfg_b.solar, "year")
-    assert sa.total_consumption_kwh > 0
-    assert abs(sa.total_consumption_kwh - sb.total_consumption_kwh) < 1e-9
+    sa = sankey_from_flow(compute_energy_flow(st_a.db, cfg_a, "year"))
+    sb = sankey_from_flow(compute_energy_flow(st_b.db, cfg_b, "year"))
+    assert sa["total_consumption_kwh"] > 0
+    assert abs(sa["total_consumption_kwh"] - sb["total_consumption_kwh"]) < 1e-9
 
     end = w0 + 4 * 3600
     ca = compute_co2(st_a.db, cfg_a, w0, end, {}, 400.0)
