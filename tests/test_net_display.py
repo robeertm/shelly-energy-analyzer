@@ -209,15 +209,12 @@ def test_costs_summary_excludes_submeters():
 
 def test_sankey_follows_the_wiring_not_the_display_flag():
     """A flow diagram is not a display preference: energy that reaches the house
-    through the house meter must not also arrive on its own arrow."""
-    import pandas as pd
-    from shelly_analyzer.services.net_display import flow_children, net_display_children
-    from shelly_analyzer.services.sankey import compute_sankey
+    through the house meter must not also arrive on its own arrow.
 
-    class DB:
-        def query_hourly(self, key, start_ts=None, end_ts=None):
-            return pd.DataFrame({"kwh": [{"haus": 4.30, "wall": 0.59,
-                                          "boil": 1.90, "light": 0.10}.get(key, 0.0)]})
+    Now the legacy /api/sankey is the Energy Flow answer reshaped, so
+    the wiring rule lives in one place: energy_flow._consumers → flow_children.
+    """
+    from shelly_analyzer.services.net_display import flow_children, net_display_children
 
     devs = [DeviceConfig(key=k, name=k, host="", parent=p)
             for k, p in (("haus", ""), ("wall", ""), ("boil", "haus"), ("light", "haus"))]
@@ -227,16 +224,13 @@ def test_sankey_follows_the_wiring_not_the_display_flag():
     assert net_display_children(devs) == {}
     assert flow_children(devs) == {"haus": ["boil", "light"]}
 
-    gross = compute_sankey(DB(), devs, None, "today", net_children=net_display_children(devs))
-    fixed = compute_sankey(DB(), devs, None, "today", net_children=flow_children(devs))
-    assert abs(gross.total_consumption_kwh - 6.89) < 0.01, gross.total_consumption_kwh
-    assert abs(fixed.total_consumption_kwh - 4.89) < 0.01, fixed.total_consumption_kwh
-
-    disp = open(os.path.join(os.path.dirname(__file__), "..", "src", "shelly_analyzer",
-                             "web", "action_dispatch.py"), encoding="utf-8").read()
-    assert "_submap_sk = {} if _raw_sk else flow_children(" in disp, \
-        "the sankey call site still uses the display-preference map"
-    print("OK  the Sankey follows the wiring: 6.89 -> 4.89 kWh")
+    root = os.path.join(os.path.dirname(__file__), "..", "src", "shelly_analyzer")
+    flow_src = open(os.path.join(root, "services", "energy_flow.py"), encoding="utf-8").read()
+    assert "flow_children(devs)" in flow_src, "the energy flow no longer nets children by wiring"
+    disp = open(os.path.join(root, "web", "action_dispatch.py"), encoding="utf-8").read()
+    assert 'sankey_from_flow(self.dispatch("energy_flow"' in disp, \
+        "the sankey endpoint runs its own arithmetic again instead of the energy flow"
+    print("OK  the Sankey follows the wiring through the energy flow")
 
 
 def test_per_device_views_keep_the_display_preference():

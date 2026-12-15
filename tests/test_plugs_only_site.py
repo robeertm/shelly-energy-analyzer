@@ -165,12 +165,13 @@ def test_with_a_meter_energy_flow_is_the_same_to_the_last_bit(two_meter_sites):
 
 def test_with_a_meter_sankey_co2_balance_and_report_are_the_same_to_the_last_bit(two_meter_sites):
     from shelly_analyzer.services.energy_balance import compute_balance, compute_co2, report_consumption
-    from shelly_analyzer.services.sankey import compute_sankey
+    from shelly_analyzer.services.energy_flow import compute_energy_flow
+    from shelly_analyzer.services.sankey import sankey_from_flow
     (cfg_a, st_a, _), (cfg_b, st_b, _), _, _, w0 = two_meter_sites
     for period in ("today", "week", "year"):
-        sa = compute_sankey(st_a.db, cfg_a.devices, cfg_a.solar, period)
-        sb = compute_sankey(st_b.db, cfg_b.devices, cfg_b.solar, period)
-        assert sa == sb and sb.plugs_only is False, period
+        sa = sankey_from_flow(compute_energy_flow(st_a.db, cfg_a, period))
+        sb = sankey_from_flow(compute_energy_flow(st_b.db, cfg_b, period))
+        assert sa == sb and "plugs_only" not in sb, period
     end = w0 + 4 * 3600
     assert compute_co2(st_a.db, cfg_a, w0, end, {}, 400.0).as_dict() == compute_co2(st_b.db, cfg_b, w0, end, {}, 400.0).as_dict()
     ba, bb = compute_balance(st_a.db, cfg_a, w0, end), compute_balance(st_b.db, cfg_b, w0, end)

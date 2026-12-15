@@ -3259,6 +3259,19 @@ class ActionDispatcher:
                     float(_solar_bc.effective_feed_in_for_date(date.today()))
                     if _solar_bc is not None else 0.082
                 )
+                def _savings_for(rs, re_):
+                    """Savings of one range off the supply chain the CO₂
+                    figures already use (built once, year-to-date); a range
+                    reaching before it (last month in January) gets its own."""
+                    from shelly_analyzer.services.energy_balance import (
+                        solar_savings, build_supply_chain as _bsc_sv)
+                    _s, _e = int(rs.timestamp()), int(re_.timestamp())
+                    if _s >= int(_year_start.timestamp()):
+                        _ch = _co2_chain()
+                    else:
+                        _ch = _bsc_sv(self.storage.db, self.cfg, _s, _e + 3600)
+                    return solar_savings(_ch, _unit, _s, _e)
+
                 try:
                     from shelly_analyzer.services.energy_balance import compute_balance
                     # Live "today" per-device kWh — real sub-meters (tenant Shellys)
@@ -3288,12 +3301,32 @@ class ActionDispatcher:
                         _bd = _b.as_dict()
                         _grid_cost = _b.grid_import_kwh * _unit
                         _feed_rev = _b.grid_export_kwh * _feed_in_tariff
-                        _self_save = _b.self_consumption_kwh * _unit
-                        _batt_save = _b.battery_discharge_kwh * _unit
+                        # Savings: THE rule shared with the Solar tab
+                        # (energy_balance.solar_savings) — PV used directly
+                        # plus battery discharge; PV put into the battery
+                        # counts when it comes back out, not when it goes in.
+                        try:
+                            _sv = _savings_for(_rs, _re)
+                        except Exception:
+                            # No chain: the same rule on the range totals.
+                            logger.debug("costs savings chain failed", exc_info=True)
+                            from shelly_analyzer.services.energy_balance import solar_served_kwh
+                            _pd_ = max(0.0, _b.self_consumption_kwh - _b.battery_charge_kwh)
+                            _sv = {"pv_direct_kwh": _pd_,
+                                   "served_kwh": solar_served_kwh(_pd_, _b.battery_discharge_kwh),
+                                   "battery_savings_eur": _b.battery_discharge_kwh * _unit}
+                            _sv["savings_eur"] = _sv["served_kwh"] * _unit
+                        _self_save = _sv["savings_eur"]
+                        _batt_save = _sv["battery_savings_eur"]
                         _tenant_bill = _b.tenant_load_kwh * _unit
                         _bd.update({
                             "grid_import_eur": round(_grid_cost, 2),
                             "feed_in_revenue_eur": round(_feed_rev, 2),
+                            "served_kwh": round(_sv["served_kwh"], 3),
+                            "pv_direct_kwh": round(_sv["pv_direct_kwh"], 3),
+                            "savings_eur": round(_self_save, 2),
+                            # Kept under its old name for API/export readers;
+                            # same number as savings_eur (one savings rule).
                             "self_consumption_savings_eur": round(_self_save, 2),
                             "battery_savings_eur": round(_batt_save, 2),
                             "tenant_billed_eur": round(_tenant_bill, 2),
@@ -4963,39 +4996,17 @@ class ActionDispatcher:
                 return {"ok": False, "error": str(e)}
 
         if action == "sankey":
+            # Legacy endpoint, kept for API readers and the overview's "PV now"
+            # card. It used to run its own flow arithmetic (House→House loop,
+            # other battery figures); now it is the Energy Flow tab's answer,
+            # reshaped — one computation, so the two cannot disagree.
             try:
-                from shelly_analyzer.services.sankey import compute_sankey, sankey_to_plotly_dict
-                period_sk = str(params.get("period", "today") or "today")
-                # Net "meter behind meter": subtract sub-meters wired behind a
-                # meter (e.g. wallbox behind the house meter) so the flow isn't
-                # double-counted. ?raw=1 shows gross. Same map as Live/Plots/Heatmap.
-                _raw_sk = str(params.get("raw", "")).strip().lower() in ("1", "true", "yes", "on")
-                _submap_sk = {}
-                try:
-                    # The flow diagram follows the WIRING, not the Live tile's
-                    # display preference: a sub-meter is a branch off its parent
-                    # either way, and summing both made the arrows carry more
-                    # energy than the house drew.
-                    from shelly_analyzer.services.net_display import flow_children
-                    _submap_sk = {} if _raw_sk else flow_children(list(self.cfg.devices))
-                except Exception:
-                    _submap_sk = {}
-                data = compute_sankey(self.storage.db, self.cfg.devices, self.cfg.solar,
-                                      period_sk, net_children=_submap_sk)
-                plotly_data = sankey_to_plotly_dict(data)
-                _sk_out = {
-                    "ok": True,
-                    "grid_import_kwh": data.grid_import_kwh,
-                    "pv_production_kwh": data.pv_production_kwh,
-                    "self_consumption_kwh": data.self_consumption_kwh,
-                    "feed_in_kwh": data.feed_in_kwh,
-                    "total_consumption_kwh": data.total_consumption_kwh,
-                    "sankey": plotly_data,
-                    "net_of_children": sorted({c for ks in _submap_sk.values() for c in ks}),
-                }
-                if data.plugs_only:
-                    _sk_out["plugs_only"] = True       # only then: a meter's payload is unchanged
-                return _sk_out
+                from shelly_analyzer.services.sankey import sankey_from_flow
+                _p_sk = dict(params)
+                _p_sk["period"] = str(params.get("period", "today") or "today")
+                if _p_sk["period"] == "now":
+                    _p_sk["period"] = "today"     # the legacy payload is kWh, never watts
+                return sankey_from_flow(self.dispatch("energy_flow", _p_sk))
             except Exception as e:
                 return {"ok": False, "error": str(e)}
 

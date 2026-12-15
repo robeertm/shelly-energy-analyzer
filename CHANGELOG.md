@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **One definition of "savings" for the Costs and Solar tabs.** The energy balance on the Costs tab priced all PV kept on site as saved money, including the PV that went into the battery, while the Solar tab counted only what actually served the house (PV used directly plus battery discharge). On the same day the two tabs could show, for example, 2.11 € against 0.71 €. There is now one rule, computed in one place (`energy_balance.solar_savings`) and read by the Costs balance, the Solar tab, its yearly benefit and the 7-day solar outlook: **savings = (PV used directly + battery discharge) × electricity price**. Energy put into the battery counts once, when it is discharged and replaces grid power, not already when it is charged; conversion losses are therefore no longer booked as savings. The Costs row is now called "Savings" (the same term as on the Solar tab, in all nine languages) and a short note under the table states the rule. Both tabs also take the price from the same resolver (dated tariff schedule included).
+- **What this changes in figures:** on an installation with a battery the Costs "savings" row and the "total savings" become smaller by the PV charged into the battery that was not yet discharged in the period (and by the battery losses); figures without a battery do not change. Nothing is stored: the Costs and Solar tabs compute from the measured data on every request, so earlier periods show the corrected figure as well; the PDF and e-mail reports carry no savings figure and are unaffected. The kWh row "Self-consumption" (production minus feed-in, the basis of the self-consumption rate) is unchanged. API: the balance carries `savings_eur`, `served_kwh` and `pv_direct_kwh`; `self_consumption_savings_eur` remains as an alias with the same value.
+- **Legacy `/api/sankey` no longer computes on its own.** The endpoint (not used by the Energy Flow tab, only by the overview's "PV now" card and API readers) ran its own flow arithmetic: a device named like the house node produced a House→House self-loop, and the battery figures differed from `/api/energy_flow`. It now returns the energy-flow result in its old field names, so both endpoints always agree; nodes are identified by role and device key, so a self-loop is impossible. New fields `battery_charge_kwh`, `battery_discharge_kwh`; the `raw=1` gross view is gone (the flow always follows the wiring).
+
 ## 17.12.11
 
 ### Fixed

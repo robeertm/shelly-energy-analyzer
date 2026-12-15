@@ -115,6 +115,67 @@ def _hourly_sum(db, key: str, start_ts: int, end_ts: int) -> float:
     return pos - neg
 
 
+def household_unit_price(cfg, day=None) -> float:
+    """The gross consumer tariff (EUR/kWh) in force on ``day`` (default today).
+
+    One resolver for every "what did a kWh from the grid cost" question that
+    turns kWh into money saved, so the Costs and Solar tabs can never price the
+    same kWh differently (a dated tariff schedule included).
+    """
+    from datetime import date as _date
+    pricing = getattr(cfg, "pricing", None)
+    try:
+        return float(pricing.effective_pricing_for_date(day or _date.today()).unit_price_gross())
+    except Exception:
+        pass
+    try:
+        return float(pricing.unit_price_gross())
+    except Exception:
+        return float(getattr(pricing, "electricity_price_eur_per_kwh", 0.30) or 0.30)
+
+
+def solar_served_kwh(pv_direct_kwh: float, battery_discharge_kwh: float) -> float:
+    """The one rule for "energy that did not have to be bought".
+
+    PV that served loads directly plus what the battery gave back. PV that went
+    INTO the battery is not counted when it is charged — it counts once, when
+    it is discharged and actually replaces grid power. Counting it at charge
+    time as well would book the same kWh twice (and the conversion losses as
+    savings). Grid-charged battery energy is already paid for at import, so the
+    battery's discharge is the saving and its grid charge is a cost — exactly
+    what the grid-import line shows.
+    """
+    return max(0.0, float(pv_direct_kwh or 0.0)) + max(0.0, float(battery_discharge_kwh or 0.0))
+
+
+def solar_savings(chain, price: float, start_ts: Optional[int] = None,
+                  end_ts: Optional[int] = None) -> Dict[str, float]:
+    """Savings over the hours of ``chain`` in ``[start_ts, end_ts)`` (all if
+    no bounds): ``served × price`` with :func:`solar_served_kwh`.
+
+    Every place that shows "saved" / "savings" for PV and battery — the Costs
+    tab's energy balance, the Solar tab, reports and exports — reads this, so
+    the same period on the same installation always shows the same number.
+    """
+    direct = dis = 0.0
+    for h, hm in (getattr(chain, "hours", None) or {}).items():
+        if start_ts is not None and h < start_ts:
+            continue
+        if end_ts is not None and h >= end_ts:
+            continue
+        direct += float(hm.pv_direct)
+        dis += float(hm.bdis)
+    served = solar_served_kwh(direct, dis)
+    price = float(price or 0.0)
+    return {
+        "pv_direct_kwh": direct,
+        "battery_discharge_kwh": dis,
+        "served_kwh": served,
+        "savings_eur": served * price,
+        "battery_savings_eur": dis * price,
+    }
+
+
 def _resolve_source_keys(cfg) -> tuple:
     """Return (grid_key, pv_key, batt_key) for the balance/CO₂ chain.
 
