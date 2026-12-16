@@ -207,6 +207,7 @@ def charges(on_action: Callable[[str, Dict[str, str]], Dict[str, Any]],
     nur_netz = str(info(cfg).get("source_split") or "") == "grid_only"
     out: List[Dict[str, Any]] = []
     still_running = 0
+    head_unknown = 0
     for e in entries:
         end_ts = int(e.get("end_ts") or 0)
         start_ts = int(e.get("start_ts") or 0)
@@ -216,6 +217,17 @@ def charges(on_action: Callable[[str, Dict[str, str]], Dict[str, Any]],
             still_running += 1
             continue
         if since and end_ts < since_floor:
+            continue
+        # A charge whose beginning is not in the data yet is not finished, even
+        # if it has ended. Typical course: long auto-sync interval, live memory
+        # holds only a few hours; the charge starts, the stored data stops
+        # before it, and the log sees it only from the first live point on —
+        # a shorter, smaller charge with a believable end. Handing that out
+        # files a wrong charge for good. Held back like a settling one (the
+        # reader keeps waiting) until the next sync fills the hole.
+        if e.get("head_unknown"):
+            still_running += 1
+            head_unknown += 1
             continue
         energy = round(float(e.get("energy_kwh") or 0.0), 3)
         sol = round(float(e.get("solar_kwh") or 0.0), 3)
@@ -258,6 +270,7 @@ def charges(on_action: Callable[[str, Dict[str, str]], Dict[str, Any]],
         # Named, not hidden: a reader that sees its charge missing should be
         # able to tell "not settled yet" from "not detected".
         "pending_settle": still_running,
+        "pending_head_unknown": head_unknown,
     })
     return {"ok": True, "data": payload}
 
