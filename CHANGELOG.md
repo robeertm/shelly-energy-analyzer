@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Install as an app (iPhone, iPad, Android, desktop Chromium).** The dashboard now has a web app manifest (`/manifest.webmanifest`, standalone display), a small pass-through service worker (`/sw.js`, never caches live data) and a proper app icon. A quiet "Install as app" link sits at the end of the Live tab (and at the end of the other pages): on Android and desktop Chromium it triggers the browser's own install prompt; on iPhone/iPad, where Apple offers no install API, it opens a short guide (Share, Add to Home Screen, Add; the Share button is at the top on iPad). The link is hidden once the page runs as an app, and "x" hides it for good. Texts in all nine languages. Android over plain http (not a secure context) gets the same guide, because the browser cannot offer the prompt there; installing as a full app needs HTTPS.
+- **New app icon** (measuring ring with a bolt, no text): one source SVG, PNG 192/512, a maskable 512 with a safe zone, `apple-touch-icon` 180, favicons 16/32 and `favicon.ico`, served under `/app-icons/` and the usual root paths. iOS gets `apple-mobile-web-app-*` meta tags so the installed page opens without browser bars. The widget page keeps its own manifest and gains the PNG icons.
+- The manifest, icons and service worker are public (no login needed to fetch them); login, updater and data handling are unchanged.
+
 ## 17.13.1
 
 ### Fixed

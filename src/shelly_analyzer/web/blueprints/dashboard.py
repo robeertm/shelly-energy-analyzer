@@ -1,6 +1,8 @@
 """Dashboard page routes: /, /plots, /control."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from flask import Blueprint, Response, current_app, request
 
 from shelly_analyzer.web.base_path import inject_base_path, prefixed
@@ -59,11 +61,12 @@ def index():
 @bp.route("/setup")
 def setup_page():
     from pathlib import Path
-    from shelly_analyzer.web import _inject_version_badge, _inject_skin, _inject_numfmt, active_skin
+    from shelly_analyzer.web import _inject_version_badge, _inject_skin, _inject_numfmt, _inject_pwa, active_skin
     tpl = Path(__file__).parent.parent / "templates" / "setup.html"
     if tpl.exists():
-        html = inject_base_path(_inject_version_badge(
-            _inject_numfmt(_inject_skin(tpl.read_text(encoding="utf-8"), active_skin(_get_state())))), '/setup')
+        html = inject_base_path(_inject_pwa(_inject_version_badge(
+            _inject_numfmt(_inject_skin(tpl.read_text(encoding="utf-8"), active_skin(_get_state())))),
+            _get_state().lang, banner=False), '/setup')
         resp = Response(html.encode("utf-8"), content_type="text/html; charset=utf-8")
         resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         return resp
@@ -87,11 +90,12 @@ def control(subpath=None):
 @bp.route("/settings")
 def settings_page():
     from pathlib import Path
-    from shelly_analyzer.web import _inject_version_badge, _inject_skin, _inject_numfmt, active_skin
+    from shelly_analyzer.web import _inject_version_badge, _inject_skin, _inject_numfmt, _inject_pwa, active_skin
     tpl = Path(__file__).parent.parent / "templates" / "settings.html"
     if tpl.exists():
-        html = inject_base_path(_inject_version_badge(
-            _inject_numfmt(_inject_skin(tpl.read_text(encoding="utf-8"), active_skin(_get_state())))), '/settings')
+        html = inject_base_path(_inject_pwa(_inject_version_badge(
+            _inject_numfmt(_inject_skin(tpl.read_text(encoding="utf-8"), active_skin(_get_state())))),
+            _get_state().lang, banner=True), '/settings')
         resp = Response(html.encode("utf-8"), content_type="text/html; charset=utf-8")
         resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         return resp
@@ -165,7 +169,8 @@ def widget_page():
             raw = raw.replace('<html lang="en">', '<html lang="%s">' % _get_state().lang, 1)
         except Exception:
             pass
-        html = inject_base_path(_inject_numfmt(raw), "/w")
+        from shelly_analyzer.web import _inject_pwa
+        html = inject_base_path(_inject_pwa(_inject_numfmt(raw), widget=True), "/w")
         resp = Response(html.encode("utf-8"), content_type="text/html; charset=utf-8")
         resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -191,6 +196,9 @@ def widget_manifest():
         "theme_color": "#ff9800",
         "icons": [
             {"src": prefixed("/widget-icon.svg"), "sizes": "any", "type": "image/svg+xml"},
+            {"src": prefixed("/app-icons/icon-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": prefixed("/app-icons/icon-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": prefixed("/app-icons/icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
     }
     resp = Response(
@@ -208,3 +216,76 @@ def widget_icon():
 <text x="96" y="120" text-anchor="middle" font-size="100" fill="#ff9800">⚡</text>
 </svg>'''
     return Response(svg, content_type="image/svg+xml")
+
+
+# ── Installable app (PWA) ─────────────────────────────────────────────────
+# Manifest, a pass-through service worker and the icon files.  All public: the
+# browser fetches them without the login cookie.  They hold nothing private.
+
+_ICON_DIR = Path(__file__).resolve().parent.parent / "static" / "icons"
+_ICON_TYPES = {".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon"}
+_ICON_NAMES = {
+    "app-icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png",
+    "apple-touch-icon.png", "favicon-16.png", "favicon-32.png", "favicon.ico",
+}
+
+
+@bp.route("/manifest.webmanifest")
+def app_manifest():
+    """Web app manifest of the main app (the widget keeps its own manifest)."""
+    import json
+    root = prefixed("/")
+    icons = [
+        {"src": prefixed("/app-icons/icon-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": prefixed("/app-icons/icon-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "any"},
+        {"src": prefixed("/app-icons/icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    ]
+    manifest = {
+        "id": root,
+        "name": "Shelly Energy Analyzer",
+        "short_name": "Energy",
+        "description": "Live power, costs, solar and CO2 of your home",
+        "start_url": root,
+        "scope": root,
+        "display": "standalone",
+        "background_color": "#0b1f3a",
+        "theme_color": "#0b1f3a",
+        "icons": icons,
+    }
+    return Response(json.dumps(manifest), content_type="application/manifest+json",
+                    headers={"Cache-Control": "no-cache"})
+
+
+_SW_JS = """/* Shelly Energy Analyzer - minimal service worker.
+   Makes the page installable. It never caches: live data always comes from the
+   network; only a failed page load shows a short offline note. */
+self.addEventListener('install', function () { self.skipWaiting(); });
+self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
+self.addEventListener('fetch', function (e) {
+  if (e.request.mode !== 'navigate') { return; }
+  e.respondWith(fetch(e.request).catch(function () {
+    return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+      + '<body style="font-family:system-ui,sans-serif;background:#0b1f3a;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center">'
+      + '<div><p style="font-size:42px;margin:0">&#9889;</p><p>Offline</p>'
+      + '<button style="font-size:16px;padding:12px 20px;border-radius:10px;border:0" onclick="location.reload()">Reload</button></div>',
+      { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  }));
+});
+"""
+
+
+@bp.route("/sw.js")
+def app_service_worker():
+    return Response(_SW_JS, content_type="application/javascript; charset=utf-8",
+                    headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": prefixed("/")})
+
+
+@bp.route("/app-icons/<name>")
+@bp.route("/favicon.ico", defaults={"name": "favicon.ico"})
+@bp.route("/apple-touch-icon.png", defaults={"name": "apple-touch-icon.png"})
+def app_icon(name):
+    if name not in _ICON_NAMES:
+        return Response(b"", status=404)
+    body = (_ICON_DIR / name).read_bytes()
+    return Response(body, content_type=_ICON_TYPES[Path(name).suffix],
+                    headers={"Cache-Control": "public, max-age=86400"})

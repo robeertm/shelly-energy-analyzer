@@ -78,6 +78,7 @@ Commercial energy dashboards lock you into subscriptions, truncate history after
 - ⏰ **Smart scheduling** — finds the cheapest 1–12 h time block tomorrow from day-ahead spot prices and can push the schedule to a Shelly Gen2 relay automatically
 - 🔐 **Password-protected Shellys supported** — Gen 1 (Basic auth), Gen 2 / 3 / 4 Plus / Pro (Digest auth), all on Windows / macOS / Linux. Per-host credentials with auto-detection of the correct scheme; setup wizard and device card prompt for the password whenever a device responds 401
 - 🏠 **Native Home Assistant integration** via MQTT auto-discovery — sensors appear automatically, no extra YAML
+- 📲 **Install as an app** — one link puts the dashboard on the home screen of an iPhone, iPad or Android phone (and installs it from desktop Chromium); it opens like an app, without browser bars. Android/desktop use the browser's install prompt; on iOS the link shows a short Share → Add to Home Screen guide. Installing as a full app needs HTTPS
 - 📱 **iOS & Android home-screen widgets** — iOS via Scriptable (3 sizes), Android/any browser via PWA web widget (`/w`). Configurable profiles: choose which data sections to show (power, cost, spot price, CO₂, charts), filter by device, set refresh interval. Live preview in Settings before deploying
 - 🌐 **Full REST API v1** + **InfluxDB line-protocol push** + **Prometheus `/metrics`** for your own stack
 - 🔒 **100 % self-hosted** — your energy data never leaves your LAN

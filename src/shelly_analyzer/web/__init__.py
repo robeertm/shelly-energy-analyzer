@@ -136,6 +136,54 @@ def _inject_version_badge(html: str) -> str:
     return html + badge
 
 
+_PWA_HEAD = (
+    '<link rel="manifest" data-sea-href="/manifest.webmanifest">'
+    '<link rel="icon" type="image/png" sizes="32x32" data-sea-href="/app-icons/favicon-32.png">'
+    '<link rel="icon" type="image/png" sizes="16x16" data-sea-href="/app-icons/favicon-16.png">'
+    '<link rel="shortcut icon" data-sea-href="/app-icons/favicon.ico">'
+    '<link rel="apple-touch-icon" sizes="180x180" data-sea-href="/app-icons/apple-touch-icon.png">'
+    '<meta name="mobile-web-app-capable" content="yes">'
+    '<meta name="apple-mobile-web-app-capable" content="yes">'
+    '<meta name="apple-mobile-web-app-title" content="Energy">'
+    '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
+    '<meta name="theme-color" content="#0b1f3a">'
+)
+_OLD_ICON_LINK = '<link rel="icon" data-sea-href="/widget-icon.svg" type="image/svg+xml">'
+
+
+def _inject_pwa(html: str, lang: Optional[str] = None, widget: bool = False, banner: bool = True) -> str:
+    """Make a page installable: manifest, home-screen icons, iOS/Android meta tags,
+    and the small install helper (``static/pwa.js``) with its texts.
+
+    *widget*: the widget page keeps its own manifest and theme colour; it only gets
+    the icons.  *banner*: ``False`` for pages that must not show the install link
+    (the plots tab lives in an iframe of the dashboard)."""
+    if "apple-touch-icon" in html:
+        return html
+    from shelly_analyzer import __version__
+
+    head = _PWA_HEAD
+    if widget:
+        head = "".join(t for t in re.findall(r"<[^>]+>", _PWA_HEAD)
+                       if ('rel="manifest"' not in t and "theme-color" not in t
+                           and "status-bar-style" not in t and "-title" not in t))
+    if _OLD_ICON_LINK in html:
+        html = html.replace(_OLD_ICON_LINK, head, 1)
+    elif "</head>" in html:
+        html = html.replace("</head>", head + "</head>", 1)
+    if widget or not banner:
+        return html
+    if not lang:
+        m = re.search(r'<html[^>]*\blang="([a-zA-Z-]+)"', html)
+        lang = m.group(1) if m else "en"
+    pwa = {"lang": lang, "i18n": get_lang_map(lang, "web.pwa.")}
+    tail = ("<script>window.SEA_PWA=" + json.dumps(pwa, ensure_ascii=False).replace("</", "<\\/") + ";</script>"
+            + script_tag("/static/pwa.js?v=%s" % __version__, defer=True))
+    if "</body>" in html:
+        return html.replace("</body>", tail + "</body>", 1)
+    return html + tail
+
+
 # ── Aurora skin ───────────────────────────────────────────────────────────
 # The skin is a stylesheet plus a small enhancement script, injected into the
 # already-rendered page.  Nothing in the page templates knows about it, so the
@@ -146,7 +194,7 @@ _SKIN_DIR = Path(__file__).parent / "static"
 
 def skin_asset(name: str) -> bytes:
     """Read one skin asset (``aurora.css`` / ``aurora.js``) from disk."""
-    if name not in ("aurora.css", "aurora.js", "units.js", "numfmt.js"):
+    if name not in ("aurora.css", "aurora.js", "units.js", "numfmt.js", "pwa.js"):
         raise FileNotFoundError(name)
     return (_SKIN_DIR / name).read_bytes()
 
@@ -363,7 +411,7 @@ def _render_dashboard_html(state: "AppState") -> bytes:
     # extra icon injection is needed here — there was previously a 🔧
     # button alongside ⚙ which doubled up after v16.17.0.
     return inject_base_path(
-        _inject_version_badge(_inject_units(_inject_numfmt(_inject_skin(rendered, active_skin(state))))), "/"
+        _inject_pwa(_inject_version_badge(_inject_units(_inject_numfmt(_inject_skin(rendered, active_skin(state))))), lang), "/"
     ).encode("utf-8")
 
 
@@ -419,7 +467,7 @@ def _render_control_html(state: "AppState") -> bytes:
     }
     rendered = _render_template(tpl, values)
     return inject_base_path(
-        _inject_version_badge(_inject_units(_inject_numfmt(_inject_skin(rendered, active_skin(state))))), "/control"
+        _inject_pwa(_inject_version_badge(_inject_units(_inject_numfmt(_inject_skin(rendered, active_skin(state))))), lang), "/control"
     ).encode("utf-8")
 
 
@@ -474,7 +522,7 @@ def _render_plots_html(state: "AppState") -> bytes:
     # No version badge in plots — it's embedded as an iframe in the dashboard
     # which already has its own badge, resulting in a duplicate.
     return inject_base_path(
-        _inject_units(_inject_numfmt(_inject_skin(rendered, active_skin(state)))), "/plots"
+        _inject_pwa(_inject_units(_inject_numfmt(_inject_skin(rendered, active_skin(state)))), lang, banner=False), "/plots"
     ).encode("utf-8")
 
 
@@ -543,9 +591,10 @@ def create_app(config_path: Optional[str] = None) -> Flask:
         def _check_auth():
             # Public endpoints (no auth required)
             public = {"/api/widget", "/widget.js", "/metrics", "/static/plotly.min.js",
-                      "/w", "/widget-manifest.json", "/widget-icon.svg"}
+                      "/w", "/widget-manifest.json", "/widget-icon.svg",
+                      "/manifest.webmanifest", "/sw.js", "/favicon.ico", "/apple-touch-icon.png"}
             path = flask_request.path
-            if path in public or path.startswith("/static/"):
+            if path in public or path.startswith("/static/") or path.startswith("/app-icons/"):
                 return None
             # Login page
             if path == "/login":
@@ -591,8 +640,8 @@ def create_app(config_path: Optional[str] = None) -> Flask:
 
         def _login_html(error: str = "") -> str:
             err_div = f'<div style="color:#ff6b6b;margin:8px 0">{error}</div>' if error else ""
-            return inject_base_path(f"""<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            return inject_base_path(_inject_pwa(f"""<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Login – Shelly Energy Analyzer</title>
 <link rel="icon" data-sea-href="/widget-icon.svg" type="image/svg+xml">
 <style>body{{font-family:-apple-system,system-ui,sans-serif;background:#0b0f14;color:#e8eef6;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0}}
@@ -601,7 +650,7 @@ input{{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1
 button{{width:100%;padding:10px;border-radius:12px;border:none;background:#6aa7ff;color:#fff;font-size:16px;cursor:pointer;margin-top:8px}}</style></head>
 <body><div class="card"><h2 style="margin:0 0 12px">Shelly Energy Analyzer</h2>
 {err_div}<form method="post"><input name="token" type="password" placeholder="Token" autofocus>
-<button type="submit">Login</button></form></div></body></html>""", "/login")
+<button type="submit">Login</button></form></div></body></html>""", banner=False), "/login")
 
         logger.info("Authentication enabled (token required)")
     else:
