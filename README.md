@@ -346,6 +346,20 @@ Mobile:
 
 </details>
 
+### Install as an app (iPhone, iPad, Android, desktop)
+
+<table>
+<tr><td width="33%" align="center" valign="top"><img src="docs/screenshots/app_icon.png" width="110" alt="App icon"><br><sub><b>App icon</b></sub></td><td width="33%" align="center" valign="top"><img src="docs/screenshots/app_install_phone_link.png" width="150" alt="Install link"><br><sub><b>"Install as app" link at the end of the Live tab</b></sub></td><td width="33%" align="center" valign="top"><img src="docs/screenshots/app_install_phone_guide.png" width="150" alt="iOS guide"><br><sub><b>iPhone / iPad guide</b></sub></td></tr>
+</table>
+
+The dashboard is an installable web app: it opens from the home screen like an app, without browser bars.
+
+- **Android and desktop Chromium (Chrome, Edge, Samsung Internet):** the link at the end of the Live tab triggers the browser's own install prompt.
+- **iPhone and iPad:** Apple offers no install API, so the link opens a short guide: Share, *Add to Home Screen*, *Add* (on iPad the Share button is at the top of the screen).
+- The link only shows while the page is not yet running as an app; "x" hides it for good. Texts follow the app language.
+- The one-click install on Android and desktop needs **HTTPS** (browsers only offer it on a secure context); over plain http Android shows the same guide. The login session lives in the app's own storage on iOS, so a token-protected installation asks for the token once inside the installed app.
+- Manifest `/manifest.webmanifest`, icons under `/app-icons/`, a pass-through service worker `/sw.js` (live data is never cached).
+
 ### Widgets (iOS Scriptable / Android PWA)
 
 <table>
