@@ -75,3 +75,23 @@ def test_route_serves_the_file():
     assert r.status_code == 200
     assert r.data.startswith(b"\xef\xbb\xbf")
     assert "attachment" in r.headers["Content-Disposition"]
+
+
+def test_dashboard_script_parses_and_export_buttons_are_escaped():
+    """The page script must stay valid JS (a bad quote in the export row once
+    killed the whole dashboard) and the buttons must call evExportCsv."""
+    import shutil
+    import subprocess
+    import pytest
+    from test_ev_log_js import _script
+    js = _script()
+    assert "evExportCsv(\\u0027session\\u0027)" in js
+    assert "evExportCsv(\\u0027day\\u0027)" in js
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available")
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "page.js"
+        f.write_text(js, encoding="utf-8")
+        r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr[:800]

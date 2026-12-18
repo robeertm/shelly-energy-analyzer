@@ -11720,9 +11720,9 @@ _loadLsSettings();
       html += '<div id="ev-export-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;' +
         'font-size:12px;color:var(--muted);margin-bottom:10px">' +
         '<span>' + esc(t('web.ev.export_csv', 'Export as CSV')) + '</span>' +
-        '<button class="btn small" onclick="evExportCsv(\u0027session\u0027)">' +
+        '<button class="btn small" onclick="evExportCsv(\\u0027session\\u0027)">' +
           esc(t('web.ev.export_per_session', 'Per charge')) + '</button>' +
-        '<button class="btn small" onclick="evExportCsv(\u0027day\u0027)">' +
+        '<button class="btn small" onclick="evExportCsv(\\u0027day\\u0027)">' +
           esc(t('web.ev.export_per_day', 'Per day')) + '</button>' +
       '</div>';
     }}
