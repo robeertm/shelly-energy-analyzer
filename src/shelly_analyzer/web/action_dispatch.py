@@ -5763,6 +5763,24 @@ class ActionDispatcher:
             except Exception as e:
                 return {"ok": False, "error": str(e)}
 
+        if action == "ev_export":
+            # CSV of the charges the EV log tab lists for the same period. Built
+            # from the ev_sessions payload, so the sum row equals the tab.
+            try:
+                from shelly_analyzer.services.ev_export import build_csv
+                res = self.dispatch("ev_sessions", params)
+                if not (isinstance(res, dict) and res.get("ok")):
+                    return res
+                data = res["data"]
+                per = "day" if str((params or {}).get("per", "")).lower() == "day" else "session"
+                text = build_csv(data, self.lang, lambda k: self.t(k), per)
+                a = data.get("window_start") or time.strftime("%Y-%m-%d")
+                b = data.get("window_end") or a
+                name = f"wallbox-{'days' if per == 'day' else 'charges'}_{a}_{b}.csv"
+                return {"ok": True, "data": {"csv": text, "filename": name}}
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
+
         if action == "ev_charge_curve":
             # One charge, as a curve: the wallbox power over the charge, split
             # into the watts that came from sun, battery and grid at each

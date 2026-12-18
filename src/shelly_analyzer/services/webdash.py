@@ -11129,6 +11129,9 @@ _loadLsSettings();
     }}
     return a + ' – ' + b;
   }}
+  function evExportCsv(per) {{
+    window.location.href = seaUrl('/api/ev_export.csv?') + _evQuery() + '&per=' + per;
+  }}
   async function loadEvLog() {{
     const el = document.getElementById('ev-content');
     _spinner(el, _quietRefresh, '<p class="loading-msg">' + t('web.loading', 'Loading…') + '</p>');
@@ -11710,6 +11713,19 @@ _loadLsSettings();
       '<button class="btn small" onclick="evApplyCustom()">' +
         esc(t('web.ev.apply', 'Apply')) + '</button>' +
     '</div>';
+
+    // CSV for the period the bar shows (accountant, tax return): per charge
+    // or per day, same figures as the overview below.
+    if (sessions.length) {{
+      html += '<div id="ev-export-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;' +
+        'font-size:12px;color:var(--muted);margin-bottom:10px">' +
+        '<span>' + esc(t('web.ev.export_csv', 'Export as CSV')) + '</span>' +
+        '<button class="btn small" onclick="evExportCsv(\u0027session\u0027)">' +
+          esc(t('web.ev.export_per_session', 'Per charge')) + '</button>' +
+        '<button class="btn small" onclick="evExportCsv(\u0027day\u0027)">' +
+          esc(t('web.ev.export_per_day', 'Per day')) + '</button>' +
+      '</div>';
+    }}
 
     html += '<div class="card" style="margin-bottom:10px"><div class="card-title">🚗 ' +
       t('web.ev.overview', 'Charging overview') + ' · ' +

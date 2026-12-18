@@ -208,6 +208,26 @@ def api_ev_sessions():
     return _action_endpoint("ev_sessions")
 
 
+@bp.route("/api/ev_export.csv")
+def api_ev_export():
+    """Download the wallbox charges of the chosen period as a spreadsheet file."""
+    from flask import Response
+    state = _get_state()
+    try:
+        res = state.on_action("ev_export", _get_qs_params()) if state.on_action else None
+    except Exception as e:
+        res = {"ok": False, "error": str(e)}
+    if not (isinstance(res, dict) and res.get("ok")):
+        err = (res or {}).get("error", "not available") if isinstance(res, dict) else "not available"
+        return jsonify({"ok": False, "error": err}), 400
+    d = res["data"]
+    return Response(
+        d["csv"].encode("utf-8"),
+        mimetype="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{d["filename"]}"',
+                 "Cache-Control": "no-store"})
+
+
 @bp.route("/api/ev_charge_curve")
 def api_ev_charge_curve():
     return _action_endpoint("ev_charge_curve")
