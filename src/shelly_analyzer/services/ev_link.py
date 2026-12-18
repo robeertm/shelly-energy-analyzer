@@ -45,6 +45,11 @@ DEFAULT_DAYS = 30
 # hour is for a session the log closes late. Re-offering costs the reader
 # nothing: it files by id.
 SINCE_GRACE_S = 3600
+# How long a charge whose start is not in the data may be held back after it
+# ended. The hole normally fills with the next sync; when that never happens
+# (sync fails or is off, the device was really offline) the charge must not
+# stay hidden for good — after this long it is handed out, marked incomplete.
+HEAD_HOLD_MAX_S = 86400
 
 
 def new_link_token() -> str:
@@ -207,6 +212,7 @@ def charges(on_action: Callable[[str, Dict[str, str]], Dict[str, Any]],
     nur_netz = str(info(cfg).get("source_split") or "") == "grid_only"
     out: List[Dict[str, Any]] = []
     still_running = 0
+    head_unknown = 0
     for e in entries:
         end_ts = int(e.get("end_ts") or 0)
         start_ts = int(e.get("start_ts") or 0)
@@ -217,6 +223,20 @@ def charges(on_action: Callable[[str, Dict[str, str]], Dict[str, Any]],
             continue
         if since and end_ts < since_floor:
             continue
+        # A charge whose beginning is not in the data yet is not finished, even
+        # if it has ended. Typical course: long auto-sync interval, live memory
+        # holds only a few hours; the charge starts, the stored data stops
+        # before it, and the log sees it only from the first live point on —
+        # a shorter, smaller charge with a believable end. Handing that out
+        # files a wrong charge for good. Held back like a settling one (the
+        # reader keeps waiting) until the next sync fills the hole.
+        start_unknown = bool(e.get("head_unknown"))
+        if start_unknown and now - end_ts < HEAD_HOLD_MAX_S:
+            still_running += 1
+            head_unknown += 1
+            continue
+        # Past the hold limit it goes out, flagged: its start and therefore its
+        # duration and energy are a lower bound, not the whole charge.
         energy = round(float(e.get("energy_kwh") or 0.0), 3)
         sol = round(float(e.get("solar_kwh") or 0.0), 3)
         bat = round(float(e.get("battery_kwh") or 0.0), 3)
@@ -246,6 +266,9 @@ def charges(on_action: Callable[[str, Dict[str, str]], Dict[str, Any]],
             "avg_power_w": round(float(e.get("avg_power_w") or 0.0), 1),
             "peak_power_w": round(float(e.get("peak_power_w") or 0.0), 1),
             "session_count": int(e.get("session_count") or 1),
+            # True only for a charge handed out after the hold limit although
+            # its beginning never reached the data: the figures are a minimum.
+            "incomplete": start_unknown,
         })
 
     out.sort(key=lambda c: c["start_ts"], reverse=True)
@@ -258,6 +281,8 @@ def charges(on_action: Callable[[str, Dict[str, str]], Dict[str, Any]],
         # Named, not hidden: a reader that sees its charge missing should be
         # able to tell "not settled yet" from "not detected".
         "pending_settle": still_running,
+        "pending_head_unknown": head_unknown,
+        "head_hold_max_s": HEAD_HOLD_MAX_S,
     })
     return {"ok": True, "data": payload}
 

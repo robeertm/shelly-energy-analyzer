@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **The charge link no longer reports a charge whose start is not yet in the stored data.** With a long auto-sync interval and a short live memory, the stored samples can end hours before the live memory begins. A charge that started inside that hole was seen only from the first live point on and was reported as a finished, shorter and smaller charge. `ev_sessions` now detects the hole (wider than the maximum gap setting) and flags sessions and groups that start at its far edge with `head_unknown`, plus a `coverage_gap` field (`from_ts`, `to_ts`); the EV log may ignore both. `/api/v1/ev/charges` holds such a charge back, counts it in `pending_settle` and in the new `pending_head_unknown`, and offers it once the next sync has filled the hole.
+- **A held-back charge is never hidden for good.** If the hole does not fill (sync failing or switched off, device really offline), the charge is handed out one day after it ended, marked `incomplete: true` (its duration and energy are then a minimum). The limit is reported as `head_hold_max_s`.
+
 ## 17.15.0
 
 ### Added

@@ -461,6 +461,42 @@ class ActionDispatcher:
             return tail_df
         return pd.concat([df, tail_df], ignore_index=True)
 
+    def _ev_live_head_gap(self, df: pd.DataFrame, dev_key: str,
+                          max_gap_s: int) -> "Optional[Dict[str, int]]":
+        """Hole between the last stored sample and the first live point used.
+
+        ``_ev_extend_with_live`` only appends live points AFTER the last stored
+        sample. When the stored data ends long before the live store begins
+        (long auto-sync interval, live store keeps only a few hours), a charge
+        that started inside that hole is seen only from the first live point on:
+        it looks shorter and smaller than it was, yet complete. Returns
+        ``{"from_ts", "to_ts", "tol_s"}`` when the hole is wider than
+        ``max_gap_s``, else ``None``. ``tol_s`` is how close to ``to_ts`` a
+        session must start to count as "start not seen" (twice the live poll
+        interval, at least 120 s). Same time convention as the extension.
+        """
+        if self.live_store is None or df is None or df.empty or "timestamp" not in df.columns:
+            return None
+        try:
+            pts = self.live_store.snapshot().get(dev_key) or []
+            ts_col = df["timestamp"]
+            if pd.api.types.is_datetime64_any_dtype(ts_col):
+                cutoff = int(pd.Timestamp(ts_col.max()).timestamp())
+            else:
+                cutoff = int(pd.to_numeric(ts_col, errors="coerce").fillna(0).max())
+            live = sorted({int(p.get("ts") or 0) for p in pts} - {0})
+            live = [t for t in live if t > cutoff]
+        except Exception:
+            return None
+        if not live or cutoff <= 0:
+            return None
+        first = live[0]
+        if first - cutoff <= int(max_gap_s):
+            return None
+        diffs = sorted(b - a for a, b in zip(live[:21], live[1:21]) if b > a)
+        step = diffs[len(diffs) // 2] if diffs else 0
+        return {"from_ts": cutoff, "to_ts": first, "tol_s": max(120, 2 * int(step))}
+
     def _ev_read_window_df(self, dev_key: str, days: int,
                            start_ts: "int | None" = None,
                            end_ts: "int | None" = None) -> "pd.DataFrame":
@@ -5533,6 +5569,9 @@ class ActionDispatcher:
                         return {"ok": True, "data": _cached[2]}
 
                 df_ev = self._ev_read_window_df(dev_key, days, win_start, win_end)
+                _head_gap = self._ev_live_head_gap(
+                    df_ev, dev_key,
+                    int(getattr(self.cfg.ev_charging, "max_gap_minutes", 15)) * 60)
                 df_ev = self._ev_extend_with_live(df_ev, dev_key)
                 sessions = detect_charging_sessions(
                     df_ev, dev_key,
@@ -5757,6 +5796,25 @@ class ActionDispatcher:
                         for s in sessions
                     ],
                 }
+                # A charge that begins right at the first live point after a hole
+                # in the stored data has lost its beginning: say so, per session
+                # and per group (a group is as unknown as its first session).
+                _payload["coverage_gap"] = (
+                    None if _head_gap is None
+                    else {"from_ts": _head_gap["from_ts"], "to_ts": _head_gap["to_ts"]})
+
+                def _head_cut(_t):
+                    return (_head_gap is not None
+                            and _head_gap["to_ts"] - 1 <= int(_t) <= _head_gap["to_ts"] + _head_gap["tol_s"])
+                if _head_gap is not None:
+                    for _s in _payload["sessions"]:
+                        _s["head_unknown"] = _head_cut(_s["start_ts"])
+                    for _c in (charges_payload or []):
+                        _first = min([int(x["start_ts"]) for x in _c["sessions"]]
+                                     or [int(_c["start_ts"])])
+                        _c["head_unknown"] = _head_cut(_first)
+                        for _s in _c["sessions"]:
+                            _s["head_unknown"] = _head_cut(_s["start_ts"])
                 with self._ev_resp_lock:
                     self._ev_resp_cache[_resp_key] = (_resp_token, _time.time(), _payload)
                 return {"ok": True, "data": _payload}
