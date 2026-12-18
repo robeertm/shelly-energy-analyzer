@@ -1753,6 +1753,7 @@ _HTML_TEMPLATE = """<!doctype html>
       font-size: 22px;
       font-weight: 700;
       color: var(--accent);
+      overflow-wrap: normal;  /* figure + unit stay on one line; numfmt.js shrinks a too-wide row of values */
     }}
     .metric-sub {{ font-size: 12px; color: var(--muted); margin-top: 2px; }}
     /* ── Power colour ── */
@@ -2181,6 +2182,7 @@ _HTML_TEMPLATE = """<!doctype html>
     .badge-red {{ background: rgba(220,38,38,0.12); color: #dc2626; }}
     .badge-yellow {{ background: rgba(217,119,6,0.12); color: #d97706; }}
     /* ── NILM Tab ── */
+    .metric-grid > *, .nilm-metrics > * {{ min-width: 0; }}  /* equal tracks even with a no-break "1.234,500 kWh" inside */
     .nilm-metrics {{
       display: grid;
       grid-template-columns: repeat(2,1fr);
@@ -4060,7 +4062,7 @@ function renderNilm(raw, el) {{
       const conf = c.confidence != null ? Math.round(c.confidence * 100) : null;
       const nameKey = c.matched_appliance || c.label || '';
       let nm = nameKey ? t('appliance.' + nameKey + '.name', nameKey) : t('web.nilm.unknown','Unknown');
-      if (isGeneric) nm += ' ~' + Math.round(c.centroid_w) + ' W';
+      if (isGeneric) nm += ' ~' + Math.round(c.centroid_w) + '\u202fW';
       html += '<div style="font-weight:700;font-size:14px;margin-bottom:2px;display:flex;justify-content:space-between;gap:6px;align-items:baseline"><span>' + esc(nm) + '</span>' +
         (conf != null && !isGeneric ? '<span class="badge ' + (conf >= 70 ? 'badge-green' : 'badge-yellow') + '" style="font-size:10px">' + conf + ' %</span>' : '') + '</div>';
       html += '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">' + esc(devName) + '</div>';
@@ -4075,7 +4077,7 @@ function renderNilm(raw, el) {{
       const cands = (c.candidates || []).filter(function(x) {{ return x.score >= 0.1 && x.id !== c.matched_appliance; }}).slice(0, 3);
       if (cands.length) {{
         html += '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">' + (isGeneric ? t('web.nilm.could_be','Could be') : t('web.nilm.also_possible','Also possible')) + ': ' +
-          cands.map(function(x) {{ return (x.icon || '') + ' ' + esc(t('appliance.' + x.id + '.name', x.id)) + ' ' + Math.round(x.score * 100) + ' %'; }}).join(' · ') + '</div>';
+          cands.map(function(x) {{ return (x.icon || '') + ' ' + esc(t('appliance.' + x.id + '.name', x.id)) + ' ' + Math.round(x.score * 100) + '\u202f%'; }}).join(' · ') + '</div>';
       }} else if (isGeneric) {{
         html += '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">' + t('web.nilm.no_match','No known appliance fits this size, run length and rhythm.') + '</div>';
       }}
@@ -4167,10 +4169,10 @@ function renderNilm(raw, el) {{
       html += '<div class="nilm-tl-dot" style="background:' + col + '"></div>';
       html += '<div class="nilm-tl-body">';
       html += '<div style="display:flex;justify-content:space-between;align-items:center">';
-      html += '<span style="font-weight:600;font-size:13px">' + arrow + ' ' + (isOn ? '+' : '') + Math.round(tr.delta_w) + ' W</span>';
+      html += '<span style="font-weight:600;font-size:13px">' + arrow + ' ' + (isOn ? '+' : '') + Math.round(tr.delta_w) + '\u202fW</span>';
       html += '<span style="font-size:11px;color:var(--muted)">' + timeStr + '</span>';
       html += '</div>';
-      html += '<div style="font-size:12px;color:var(--muted)">' + esc(devName) + ' · ' + Math.round(tr.power_before) + ' W → ' + Math.round(tr.power_after) + ' W</div>';
+      html += '<div style="font-size:12px;color:var(--muted)">' + esc(devName) + ' · ' + Math.round(tr.power_before) + '\u202fW → ' + Math.round(tr.power_after) + '\u202fW</div>';
       html += '</div></div>';
     }});
     html += '</div></div>';
@@ -4328,7 +4330,7 @@ function _drawNilmStepProfile(ctx, W, H, cluster) {{
   ctx.fillStyle = 'hsl(' + hue + ',70%,40%)';
   ctx.font = 'bold 10px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(Math.round(cluster.centroid_w) + ' W', W / 2, topY - 3);
+  ctx.fillText(Math.round(cluster.centroid_w) + '\u202fW', W / 2, topY - 3);
 }}
 
 function _drawNilmHourlyChart(hourly) {{
@@ -4954,7 +4956,7 @@ function fmt(v, dec, unit) {{
   // Card values: a THIN space (U+2009) between number and unit. Unlike the
   // no-break variant it may wrap in a narrow card, so a long figure drops its
   // unit to the next line instead of running over the neighbour.
-  return v.nf(dec) + (unit ? '\u2009' + unit : '');
+  return v.nf(dec) + (unit ? '\u202f' + unit : '');
 }}
 // Direction colour for the PV/battery tiles: green = producing / charging,
 // red = discharging. PV is always green; other devices keep the default colour.
@@ -5008,7 +5010,7 @@ function _pwrText(d) {{
   // Battery: discharge shows a leading '−' (negative value); charge shows the
   // plain number (no '+') — direction is already conveyed by the tile colour.
   const v = _pwrVal(d);
-  return fmt(v, 0) + ' W';
+  return fmt(v, 0) + '\u202fW';
 }}
 
 // Inner HTML of the kWh meta line. Battery shows today's energy IN (charged,
@@ -5023,10 +5025,10 @@ function _kwhInner(d) {{
   if (d.flow_role === 'grid') {{
     // Signed net today: negative = net feed-in (green), positive = net draw (red).
     const gc = _flowCol('grid', d.today_kwh);
-    return '<span style="color:' + gc + ';font-weight:600">' + fmt(d.today_kwh, 3) + ' kWh</span>';
+    return '<span style="color:' + gc + ';font-weight:600">' + fmt(d.today_kwh, 3) + '\u202fkWh</span>';
   }}
   const c = _flowCol(d.flow_role, d.power_w);
-  return '<span' + (c ? ' style="color:' + c + ';font-weight:600"' : '') + '>' + fmt(Math.abs(d.today_kwh), 3) + ' kWh</span>';
+  return '<span' + (c ? ' style="color:' + c + ';font-weight:600"' : '') + '>' + fmt(Math.abs(d.today_kwh), 3) + '\u202fkWh</span>';
 }}
 
 function initTimescaleBtns() {{
@@ -5355,7 +5357,7 @@ var _INSIGHT_PROVIDERS = [
             .replace('{{p}}', Math.round(share * 100))
         : t('insight.grid.all', 'all from the grid');
       return {{ icon: '⚡', label: t('insight.grid.label', 'Drawing now'),
-               value: Math.round(w) + ' W', sub: sub, tab: 'sankey',
+               value: Math.round(w) + '\u202fW', sub: sub, tab: 'sankey',
                tone: w > 3000 ? 'warn' : '' }};
     }}}},
   /* Photovoltaics — only where a PV meter is actually configured. */
@@ -5383,7 +5385,7 @@ var _INSIGHT_PROVIDERS = [
         ? t('insight.pv.self', '{{p}}% self-used').replace('{{p}}', (100 * self / prod).nf(0))
         : '';
       return {{ icon: '☀️', label: t('insight.pv.label', 'PV now'),
-               value: pv >= 1000 ? (pv / 1000).nf(2) + '\u202fkW' : Math.round(pv) + ' W',
+               value: pv >= 1000 ? (pv / 1000).nf(2) + '\u202fkW' : Math.round(pv) + '\u202fW',
                sub: sub, tab: 'solar', tone: 'good' }};
     }}}},
   /* Tenant circuit — its own card, because its green share is a DIFFERENT
@@ -5521,7 +5523,7 @@ var _INSIGHT_PROVIDERS = [
       }}
       if (!worst || worst.spread < 0.6) return null;
       return {{ icon: '⚖️', label: t('insight.phase.label', 'Phases'),
-               value: 'Δ ' + Math.round(worst.d) + ' W',
+               value: 'Δ ' + Math.round(worst.d) + '\u202fW',
                sub: worst.name || '', tab: 'live', tone: 'warn' }};
     }}}}
 ];
@@ -5948,7 +5950,7 @@ function devCardHTML(d) {{
             : '') + '</div>' +
         '<div class="dev-meta">' +
           '<span class="m-kwh">' + _kwhInner(d) + '</span>' +
-          (d.cost_today !== undefined ? '<span class="m-cost">' + fmt(d.cost_today, 2) + ' €</span>' : '') +
+          (d.cost_today !== undefined ? '<span class="m-cost">' + fmt(d.cost_today, 2) + '\u202f€</span>' : '') +
           (d.soc_pct && d.soc_pct > 0 ? '<span class="soc-badge">🔋 ' + fmt(d.soc_pct, 0) + '%</span>' : '') +
           _offBadgeHTML(d) +
         '</div>' +
@@ -6043,7 +6045,7 @@ function updateDeviceCard(card, d) {{
     const kwhEl = meta.querySelector('.m-kwh');
     if (kwhEl) kwhEl.innerHTML = _kwhInner(d);
     const costEl = meta.querySelector('.m-cost');
-    if (costEl && d.cost_today !== undefined) costEl.textContent = fmt(d.cost_today, 2) + ' €';
+    if (costEl && d.cost_today !== undefined) costEl.textContent = fmt(d.cost_today, 2) + '\u202f€';
     // Battery state-of-charge badge (external battery source).
     let socEl = meta.querySelector('.soc-badge');
     if (d.soc_pct && d.soc_pct > 0) {{
@@ -6743,7 +6745,7 @@ function renderCosts(data, el) {{
       bh += brow(t('web.costs.tenant_billed','Tenant (billed)') + ' (\u20ac)', 'tenant_billed_eur', 2, '\u20ac');
     }}
     bh += '</tbody></table></div>';
-    bh += '<div class="dev-meta" style="margin-top:6px">' + t('web.costs.feed_in','Feed-in') + ': ' + fmt((data.feed_in_tariff||0)*100, 2) + ' ct/kWh</div>';
+    bh += '<div class="dev-meta" style="margin-top:6px">' + t('web.costs.feed_in','Feed-in') + ': ' + fmt((data.feed_in_tariff||0)*100, 2) + '\u202fct/kWh</div>';
     bh += '<div class="dev-meta" style="margin-top:2px">' + esc(t('web.solar.savings_rule','Savings = PV used directly + battery discharge, × tariff (battery charging counts when it is discharged)')) + '</div>';
     bh += '</div>';
     html += bh;
@@ -6790,7 +6792,7 @@ function renderCosts(data, el) {{
     }}
     html += '<div class="card" style="margin-bottom:10px">' +
       '<div style="font-size:12px;font-weight:650;color:#ff9800;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px">' +
-      '\u26a1 ' + t('spot.chart.title', 'Spot Price 24h') + '</div>' +
+      '\u26a1 ' + t('spot.chart.title', 'Spot Price 24h').replace(/^[\u26a1\s]+/, '') + '</div>' +
       curSpotHtml +
       '<canvas id="spot-24h-chart" style="width:100%;height:160px"></canvas>' +
       '<div id="spot-chart-labels" style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:2px;padding:0 4px"></div>' +
@@ -6867,7 +6869,7 @@ function renderCosts(data, el) {{
       const pct = Math.round((d.month_kwh||0) / maxKwh * 100);
       const share = data.summary && data.summary.month_kwh > 0 ? Math.round((d.month_kwh||0) / data.summary.month_kwh * 100) : 0;
       html += '<div style="margin-bottom:6px">';
-      html += '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px"><span style="font-weight:600">' + esc(d.name||d.key) + '</span><span style="color:var(--muted)">' + fmt(d.month_kwh,1) + ' kWh | ' + fmt(d.month_eur,2) + ' \u20ac | ' + share + '%</span></div>';
+      html += '<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:2px"><span style="font-weight:600">' + esc(d.name||d.key) + '</span><span style="color:var(--muted)">' + fmt(d.month_kwh,1) + '\u202fkWh | ' + fmt(d.month_eur,2) + '\u202f\u20ac | ' + share + '%</span></div>';
       html += '<div style="background:var(--bg);border-radius:4px;height:8px;overflow:hidden"><div style="width:' + pct + '%;height:100%;background:var(--accent);border-radius:4px"></div></div>';
       html += '</div>';
     }});
@@ -6879,8 +6881,8 @@ function renderCosts(data, el) {{
     const s = data.summary;
     html += '<div class="card" style="margin-top:10px"><div style="font-size:14px;font-weight:700;margin-bottom:8px">' + t('web.costs.projection','Month projection') + '</div>';
     html += '<div class="nilm-metrics">';
-    html += _nilmMetricCard('📅', t('web.costs.projected','Forecast'), fmt(s.proj_kwh,0) + ' kWh', fmt(s.proj_eur,0) + ' \u20ac');
-    html += _nilmMetricCard('📆', t('web.costs.year_proj','Year projection'), fmt((s.proj_kwh||0)*12,0) + ' kWh', fmt((s.proj_eur||0)*12,0) + ' \u20ac');
+    html += _nilmMetricCard('📅', t('web.costs.projected','Forecast'), fmt(s.proj_kwh,0) + '\u202fkWh', fmt(s.proj_eur,0) + '\u202f\u20ac');
+    html += _nilmMetricCard('📆', t('web.costs.year_proj','Year projection'), fmt((s.proj_kwh||0)*12,0) + '\u202fkWh', fmt((s.proj_eur||0)*12,0) + '\u202f\u20ac');
     const lastM = s.last_month_kwh || 0;
     const projDelta = lastM > 0 ? Math.round(((s.proj_kwh||0) - lastM) / lastM * 100) : 0;
     const dIcon = projDelta > 5 ? '📈' : projDelta < -5 ? '📉' : '➡️';
@@ -6898,7 +6900,7 @@ function renderCosts(data, el) {{
     const dailySub = s.short_history
       ? t('web.costs.short_history','Based on {{n}} days of data', {{n: fmt(dataDays, Math.abs(dataDays - Math.round(dataDays)) < 0.05 ? 0 : 1)}})
       : fmt(dailyCost * 365,0) + ' ' + t('web.unit.eur_per_year','€/year');
-    html += _nilmMetricCard('💰', t('web.costs.daily_avg','Daily average'), fmt(dailyCost,2) + ' \u20ac', dailySub);
+    html += _nilmMetricCard('💰', t('web.costs.daily_avg','Daily average'), fmt(dailyCost,2) + '\u202f\u20ac', dailySub);
     html += '</div></div>';
   }}
 
@@ -6962,7 +6964,7 @@ function _drawCostsDonut(devs) {{
   }});
   ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--fg')||'#111';
   ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(fmt(total,2) + ' \u20ac', cx, cy-6);
+  ctx.fillText(fmt(total,2) + '\u202f\u20ac', cx, cy-6);
   ctx.font = '10px sans-serif'; ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--muted')||'#666';
   ctx.fillText(t('web.costs.month','Month'), cx, cy+10);
   legHtml += '</div>';
@@ -7090,10 +7092,6 @@ function _drawSpotChart(hourly, fixedCt) {{
   ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(pad.left, fixedY); ctx.lineTo(W - pad.right, fixedY); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = '#2196F3';
-  ctx.font = '10px sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(t('plots.dynprice.fixed', 'Fixed') + ' ' + fixedCt.nf(1), pad.left + 4, fixedY - 4);
 
   // Zero baseline (only visible if range crosses zero)
   if (minV < 0 && maxV > 0) {{
@@ -7161,6 +7159,19 @@ function _drawSpotChart(hourly, fixedCt) {{
     ctx.textAlign = 'center';
     ctx.fillText(t('web.flow.now','Now').toLowerCase(), nowX, pad.top - 2);
   }}
+
+  // Fixed-price label last (on top of the bars), on a solid pill so it stays readable
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'left';
+  var _fxTxt = t('plots.dynprice.fixed', 'Fixed') + '\u2009' + fixedCt.nf(1);
+  var _fxW = ctx.measureText(_fxTxt).width + 8;
+  var _fxY = Math.max(1, Math.min(H - pad.bottom - 15, fixedY - 16));
+  ctx.fillStyle = isDark ? 'rgba(15,20,30,0.88)' : 'rgba(255,255,255,0.92)';
+  ctx.fillRect(pad.left + 2, _fxY, _fxW, 14);
+  ctx.strokeStyle = '#2196F3'; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.strokeRect(pad.left + 2.5, _fxY + 0.5, _fxW - 1, 13);
+  ctx.fillStyle = isDark ? '#6ab7ff' : '#0d5bb5';
+  ctx.fillText(_fxTxt, pad.left + 6, _fxY + 10.5);
 
   // X-axis labels: left edge = tStart, right edge = tEnd, centre = time midpoint
   // (the label row is flex space-between, so the centre span sits at the pixel
@@ -8178,7 +8189,7 @@ function _drawCo2OriginChart(src) {{
   [0, 0.5, 1].forEach(function(f) {{
     const y = padT + (H - padT - padB) * (1 - f);
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - 2, y); ctx.stroke();
-    ctx.fillText(Math.round(maxG * f) + ' g', padL - 4, y);
+    ctx.fillText(Math.round(maxG * f) + '\u202fg', padL - 4, y);
   }});
   src.forEach(function(h, i) {{
     const x = padL + i * bw + 1, w = Math.max(1, bw - 2);
@@ -8263,7 +8274,7 @@ function renderCo2(data, el) {{
     html += '<div class="card" style="margin-top:8px">';
     html += '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px">';
     html += '<div style="font-size:12px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px">' + t('web.co2.origin_24h', 'Where the last 24 h came from') + '</div>';
-    html += '<div style="font-size:11px;color:var(--muted)">' + (gT/1000).nf(2) + '\u202fkg · ' + kT.nf(1) + '\u202fkWh · ' + (kT > 0 ? (gT/kT).nf(0) : '–') + ' g/kWh</div>';
+    html += '<div style="font-size:11px;color:var(--muted)">' + (gT/1000).nf(2) + '\u202fkg · ' + kT.nf(1) + '\u202fkWh · ' + (kT > 0 ? (gT/kT).nf(0) : '–') + '\u202fg/kWh</div>';
     html += '</div>';
     html += '<canvas id="co2-origin-canvas" style="width:100%;height:150px;margin-top:6px"></canvas>';
     html += '<div style="display:flex;flex-wrap:wrap;gap:10px;font-size:11px;margin-top:6px">';
@@ -8302,7 +8313,7 @@ function renderCo2(data, el) {{
     // Analytics card
     html += '<div class="card"><div style="font-size:12px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">' + t('web.co2.analytics','CO₂ analysis') + '</div>';
     html += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">';
-    html += '<div class="nilm-stat"><span class="nilm-stat-val" style="color:' + _co2Color(avgI,green,dirty) + '">' + avgI.nf(0) + '</span><span class="nilm-stat-lbl">' + t('web.co2.avg','Average') + ' g/kWh</span></div>';
+    html += '<div class="nilm-stat"><span class="nilm-stat-val" style="color:' + _co2Color(avgI,green,dirty) + '">' + avgI.nf(0) + '</span><span class="nilm-stat-lbl">' + t('web.co2.avg','Average') + '\u202fg/kWh</span></div>';
     html += '<div class="nilm-stat"><span class="nilm-stat-val" style="color:' + _co2Color(minI,green,dirty) + '">' + minI.nf(0) + '</span><span class="nilm-stat-lbl">' + t('web.co2.min','Minimum') + ' (' + esc(seaFmt.clock(minH.hour)) + ')</span></div>';
     html += '<div class="nilm-stat"><span class="nilm-stat-val" style="color:' + _co2Color(maxI,green,dirty) + '">' + maxI.nf(0) + '</span><span class="nilm-stat-lbl">' + t('web.co2.max','Maximum') + ' (' + esc(seaFmt.clock(maxH.hour)) + ')</span></div>';
     html += '</div>';
@@ -8434,7 +8445,7 @@ function renderCo2(data, el) {{
       html += '<div class="card" style="margin-top:8px">';
       html += '<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px">';
       html += '<div style="font-size:12px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px">' + esc(dev.name) + (dev.role === 'tenant' ? ' 👤' : '') + '</div>';
-      html += '<div style="font-size:11px;color:var(--muted)">' + (dev.total_co2_g / 1000).nf(2) + '\u202fkg CO₂ · ' + (dev.total_kwh||0).nf(1) + '\u202fkWh · ' + (dev.total_kwh > 0 ? (dev.total_co2_g / dev.total_kwh).nf(0) : '–') + ' g/kWh (24h)</div>';
+      html += '<div style="font-size:11px;color:var(--muted)">' + (dev.total_co2_g / 1000).nf(2) + '\u202fkg CO₂ · ' + (dev.total_kwh||0).nf(1) + '\u202fkWh · ' + (dev.total_kwh > 0 ? (dev.total_co2_g / dev.total_kwh).nf(0) : '–') + '\u202fg/kWh (24h)</div>';
       html += '</div>';
       html += '<div style="display:flex;align-items:flex-end;gap:1px;height:60px;margin-top:6px">';
       bars.forEach(function(b) {{
@@ -8849,7 +8860,7 @@ function renderSolar(data, el) {{
       '<span><span class="co2-dot" style="background:' + SRC_COL.battery + '"></span>' + t('web.solar.into_battery', 'Into the battery') + '</span>' +
       '<span><span class="co2-dot" style="background:#60a5fa"></span>' + t('web.dash.feed_in', 'Feed-in') + '</span>' +
       '<span><span class="co2-dot" style="background:' + SRC_COL.grid + '"></span>' + t('web.dash.grid_draw', 'Grid draw') + '</span>' +
-      '<span><span style="display:inline-block;width:14px;border-top:2px dashed #e2e8f0;vertical-align:middle;margin-right:4px"></span>' + t('web.dash.autarky', 'Autarky') + ' %</span></div>';
+      '<span><span style="display:inline-block;width:14px;border-top:2px dashed #e2e8f0;vertical-align:middle;margin-right:4px"></span>' + t('web.dash.autarky', 'Autarky') + '\u202f%</span></div>';
     html += '</div>';
   }}
 
@@ -8928,7 +8939,7 @@ function renderSolar(data, el) {{
   html += '<div class="metric-grid" style="margin-top:8px">';
   if (rec.best_pv_day) html += metricCardHtml(t('web.solar.best_day', 'Best day'), fmt(rec.best_pv_day.kwh, 1, 'kWh'), seaFmt.iso(rec.best_pv_day.date));
   if (rec.peak_w > 0) html += metricCardHtml(t('web.solar.peak', 'Peak power'), fmt(rec.peak_w / 1000, 2, 'kW'), rec.peak_ts ? seaFmt.date(new Date(rec.peak_ts * 1000)) : '');
-  html += metricCardHtml(t('web.solar.grid_free_days', 'Grid-free days'), String(rec.grid_free_days || 0), t('web.solar.grid_free_note', 'days with < 0.05 kWh bought'));
+  html += metricCardHtml(t('web.solar.grid_free_days', 'Grid-free days'), String(rec.grid_free_days || 0), t('web.solar.grid_free_note', 'days with < 0.05 kWh bought').replace(/(\\d)\\s+(\\S+)/, '$1\u202f$2'));
   if (am.annual_savings_eur != null) html += metricCardHtml(t('web.solar.annual_benefit', 'Benefit / yr'), fmt(am.annual_savings_eur, 0, '€'), (am.basis_days < 300 ? t('web.solar.extrapolated', 'extrapolated from {{n}} days').replace('{{n}}', am.basis_days) : t('web.solar.measured_year', 'measured over a year')));
   if (am.annual_pv_kwh != null) html += metricCardHtml(t('web.solar.annual_pv', 'PV / yr'), fmt(am.annual_pv_kwh, 0, 'kWh'), am.specific_yield_kwh_per_kwp != null ? am.specific_yield_kwh_per_kwp.nf(0) + '\u202fkWh/kWp' : t('web.solar.set_kwp', 'set kWp in Settings for kWh/kWp'));
   if (am.payback_years != null) html += metricCardHtml(t('web.solar.payback', 'Payback'), fmt(am.payback_years, 1) + ' ' + t('web.solar.years', 'yr'), am.amortized_pct != null ? am.amortized_pct.nf(0) + '% ' + t('web.solar.amortized', 'Amortized') : '');
@@ -9160,9 +9171,9 @@ function renderWeather(d, el) {{
     }}
     html += '<div class="nilm-metrics">';
     html += _wxCard('\U0001f321\ufe0f', t('web.weather.temp', 'Temperature'), cur.temp_c != null ? cur.temp_c.nf(1) + ' \u00b0C' : '\u2013');
-    html += _wxCard('\U0001f4a7', t('web.weather.humidity', 'Humidity'), cur.humidity_pct != null ? Math.round(cur.humidity_pct) + ' %' : '\u2013');
+    html += _wxCard('\U0001f4a7', t('web.weather.humidity', 'Humidity'), cur.humidity_pct != null ? Math.round(cur.humidity_pct) + '\u202f%' : '\u2013');
     html += _wxCard('\U0001f4a8', t('web.weather.wind', 'Wind'), cur.wind_speed_ms != null ? cur.wind_speed_ms.nf(1) + '\u202fm/s' : '\u2013');
-    html += _wxCard('\u2601\ufe0f', t('web.weather.clouds', 'Cloud cover'), cur.clouds_pct != null ? Math.round(cur.clouds_pct) + ' %' : '\u2013');
+    html += _wxCard('\u2601\ufe0f', t('web.weather.clouds', 'Cloud cover'), cur.clouds_pct != null ? Math.round(cur.clouds_pct) + '\u202f%' : '\u2013');
     html += _wxCard('\U0001f9ed', t('web.weather.pressure', 'Pressure'), cur.pressure_hpa ? Math.round(cur.pressure_hpa) + ' hPa' : '\u2013');
     html += _wxCard('\U0001f321\ufe0f', t('web.weather.feels_like', 'Feels like'), cur.feels_like_c != null ? cur.feels_like_c.nf(1) + ' \u00b0C' : '\u2013');
     html += '</div>';
@@ -9200,9 +9211,9 @@ function renderWeather(d, el) {{
     if (c.avg_kwh_cold != null || c.avg_kwh_mild != null || c.avg_kwh_warm != null) {{
       html += '<div class="card" style="margin-top:10px">' + _wxSectionTitle(t('web.weather.temp_zones', 'Consumption by Temperature Zone')) + '</div>';
       html += '<div class="nilm-metrics" style="margin-top:0">';
-      html += _wxCard('\u2744\ufe0f', '< 10\u00b0C (' + t('web.weather.cold', 'Cold') + ')', c.avg_kwh_cold != null ? _wxKwh(c.avg_kwh_cold) + ' kWh/h' : '\u2013');
-      html += _wxCard('\U0001f33f', '10\u201320\u00b0C (' + t('web.weather.mild', 'Mild') + ')', c.avg_kwh_mild != null ? _wxKwh(c.avg_kwh_mild) + ' kWh/h' : '\u2013');
-      html += _wxCard('\U0001f525', '> 20\u00b0C (' + t('web.weather.warm', 'Warm') + ')', c.avg_kwh_warm != null ? _wxKwh(c.avg_kwh_warm) + ' kWh/h' : '\u2013');
+      html += _wxCard('\u2744\ufe0f', '< 10\u00b0C (' + t('web.weather.cold', 'Cold') + ')', c.avg_kwh_cold != null ? _wxKwh(c.avg_kwh_cold) + '\u202fkWh/h' : '\u2013');
+      html += _wxCard('\U0001f33f', '10\u201320\u00b0C (' + t('web.weather.mild', 'Mild') + ')', c.avg_kwh_mild != null ? _wxKwh(c.avg_kwh_mild) + '\u202fkWh/h' : '\u2013');
+      html += _wxCard('\U0001f525', '> 20\u00b0C (' + t('web.weather.warm', 'Warm') + ')', c.avg_kwh_warm != null ? _wxKwh(c.avg_kwh_warm) + '\u202fkWh/h' : '\u2013');
       html += '</div>';
     }}
 
@@ -9250,7 +9261,7 @@ function renderWeather(d, el) {{
       var medal = ['\U0001f947','\U0001f948','\U0001f949'][i] || '';
       html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px">';
       html += '<span>' + medal + ' ' + dy.date + '</span>';
-      html += '<span style="display:flex;gap:12px"><span style="color:#3498db;font-weight:600">' + _wxKwh(dy.kwh) + ' kWh</span>';
+      html += '<span style="display:flex;gap:12px"><span style="color:#3498db;font-weight:600">' + _wxKwh(dy.kwh) + '\u202fkWh</span>';
       html += '<span style="color:#e74c3c">' + dy.temp_min.nf(0) + '\u2013' + dy.temp_max.nf(0) + '\u00b0C</span></span></div>';
     }});
     html += '</div>';
@@ -9258,7 +9269,7 @@ function renderWeather(d, el) {{
     worst3.forEach(function(dy) {{
       html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px">';
       html += '<span>' + dy.date + '</span>';
-      html += '<span style="display:flex;gap:12px"><span style="color:#e74c3c;font-weight:600">' + _wxKwh(dy.kwh) + ' kWh</span>';
+      html += '<span style="display:flex;gap:12px"><span style="color:#e74c3c;font-weight:600">' + _wxKwh(dy.kwh) + '\u202fkWh</span>';
       html += '<span style="color:#e74c3c">' + dy.temp_min.nf(0) + '\u2013' + dy.temp_max.nf(0) + '\u00b0C</span></span></div>';
     }});
     html += '</div></div>';
@@ -9330,7 +9341,7 @@ function _drawWxComfortChart(zones) {{
     ctx.fillStyle = muted; ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
     ctx.fillText(z.range + '\u00b0C', pad.left - 4, y + barH / 2 + 3);
     ctx.fillStyle = colors[i % colors.length]; ctx.textAlign = 'left'; ctx.font = '10px sans-serif';
-    ctx.fillText(_wxKwh(z.avg_kwh) + ' kWh/h (' + z.count + ')', pad.left + bw + 4, y + barH / 2 + 3);
+    ctx.fillText(_wxKwh(z.avg_kwh) + '\u202fkWh/h (' + z.count + ')', pad.left + bw + 4, y + barH / 2 + 3);
   }});
 }}
 
@@ -10100,7 +10111,7 @@ function _renderSolarForecast(d, host) {{
   let s7 = 0, imp7 = 0, exp7 = 0, aut7n = 0, aut7s = 0;
   (fc.days || []).forEach(function(x) {{ if (!x.partial) {{ s7 += x.pv_kwh; imp7 += x.import_kwh; exp7 += x.export_kwh; aut7s += x.autarky_pct; aut7n++; }} }});
   html += _nilmMetricCard('☀️', t('web.fc.pv_7d', 'PV next 7 days'), s7.nf(0) + '\u202fkWh', (fc.calibration ? t('web.fc.lately', 'lately') + ' ' + (fc.calibration.recent_avg_kwh_per_day || 0).nf(1) + '\u202fkWh/d' : ''));
-  html += _nilmMetricCard('🏠', t('web.fc.autarky_7d', 'Self-supply next 7 days'), (aut7n ? (aut7s / aut7n).nf(0) : '–') + ' %', imp7.nf(1) + '\u202fkWh ' + t('web.flow.grid_import', 'Grid import').toLowerCase());
+  html += _nilmMetricCard('🏠', t('web.fc.autarky_7d', 'Self-supply next 7 days'), (aut7n ? (aut7s / aut7n).nf(0) : '–') + '\u202f%', imp7.nf(1) + '\u202fkWh ' + t('web.flow.grid_import', 'Grid import').toLowerCase());
   html += _nilmMetricCard('📅', t('web.fc.month_end_pv', 'Month end PV'), (M.expected ? M.expected.pv : 0).nf(0) + '\u202fkWh', (M.so_far ? M.so_far.pv.nf(0) : 0) + ' ' + t('web.fc.so_far', 'so far') + ' · ' + esc(M.label || ''));
   html += _nilmMetricCard('💶', t('web.fc.month_end_money', 'Month end'), '−' + (M.expected_cost_eur || 0).nf(2) + ' / +' + (M.expected_revenue_eur || 0).nf(2) + '\u202f€', t('web.fc.grid_vs_feed', 'grid cost vs. feed-in revenue') + (M.expected_autarky_pct != null ? ' · ' + M.expected_autarky_pct.nf(0) + '\u202f% ' + t('web.flow.autark', 'self-supplied') : ''));
   html += _nilmMetricCard('🗓️', t('web.fc.next_30', 'Next 30 days'), (N.pv_kwh || 0).nf(0) + '\u202fkWh PV', (N.autarky_pct != null ? N.autarky_pct.nf(0) + '\u202f% · ' : '') + '−' + (N.cost_eur || 0).nf(2) + ' / +' + (N.revenue_eur || 0).nf(2) + '\u202f€');
@@ -10165,8 +10176,8 @@ function renderForecast(d) {{
   html += '<div class="nilm-metrics" style="margin-bottom:12px">';
   html += _nilmMetricCard('📊', t('web.fc.avg_daily','Daily average'), (d.avg_daily_kwh||0).nf(1) + '\u202fkWh', esc(d.device_name||''));
   html += _nilmMetricCard(trendIcon, t('web.fc.trend','Trend'), '<span style="color:' + trendColor + '">' + (trendPct > 0 ? '+' : '') + trendPct.nf(1) + '%</span>', t('web.fc.per_month','per month'));
-  html += _nilmMetricCard('📅', t('web.fc.next_month','Next month'), (d.forecast_next_month_kwh||0).nf(0) + '\u202fkWh', fmt(d.forecast_next_month_cost||0, 2) + ' \u20ac');
-  html += _nilmMetricCard('📆', t('web.fc.next_year','Next year'), (d.forecast_year_kwh||0).nf(0) + '\u202fkWh', fmt(d.forecast_year_cost||0, 0) + ' \u20ac');
+  html += _nilmMetricCard('📅', t('web.fc.next_month','Next month'), (d.forecast_next_month_kwh||0).nf(0) + '\u202fkWh', fmt(d.forecast_next_month_cost||0, 2) + '\u202f\u20ac');
+  html += _nilmMetricCard('📆', t('web.fc.next_year','Next year'), (d.forecast_year_kwh||0).nf(0) + '\u202fkWh', fmt(d.forecast_year_cost||0, 0) + '\u202f\u20ac');
   html += '</div>';
 
   /* ── Trend + cost comparison ── */
@@ -10662,7 +10673,7 @@ function _plugsNoteHtml() {{
 }}
 function _fv(v, unit) {{
   // kWh with a sensible number of decimals; W as integers.
-  if (unit === 'W') return Math.round(v) + ' W';
+  if (unit === 'W') return Math.round(v) + '\u202fW';
   if (v >= 100) return v.nf(0) + '\u202fkWh';
   if (v >= 10) return v.nf(1) + '\u202fkWh';
   return v.nf(2) + '\u202fkWh';
@@ -10734,8 +10745,8 @@ function _efKpis(d) {{
     house: {{v: _fv(H.load || 0, unit), s: unit === 'W' ? t('web.flow.right_now', 'right now') : (d.plugs_only ? '' : (t('web.flow.consumers_sum', 'meters') + ' ' + _fv(H.consumers_sum || 0, unit)))}},
     pv: {{v: _fv(S.pv || 0, unit), s: H.self_consumption_pct != null ? H.self_consumption_pct.nf(0) + '% ' + t('web.flow.kept', 'kept in the house') : ''}},
     aut: {{v: H.autarky_pct != null ? H.autarky_pct.nf(0) + '\u202f%' : '–', s: t('web.flow.grid_share', 'grid') + ' ' + _fv(S.grid || 0, unit)}},
-    bat: {{v: '↓' + _fvs(K.battery || 0) + ' ↑' + _fvs(S.battery || 0) + ' ' + unit, s: d.battery_soc_pct != null ? d.battery_soc_pct.nf(0) + '\u202f% SOC' : t('web.flow.in_out', 'in · out')}},
-    grid: {{v: '↓' + _fvs(S.grid || 0) + ' ↑' + _fvs(K.grid || 0) + ' ' + unit, s: t('web.flow.import_export', 'import · export')}},
+    bat: {{v: '↓' + _fvs(K.battery || 0) + ' ↑' + _fvs(S.battery || 0) + '\u202f' + unit, s: d.battery_soc_pct != null ? d.battery_soc_pct.nf(0) + '\u202f% SOC' : t('web.flow.in_out', 'in · out')}},
+    grid: {{v: '↓' + _fvs(S.grid || 0) + ' ↑' + _fvs(K.grid || 0) + '\u202f' + unit, s: t('web.flow.import_export', 'import · export')}},
     // No consumption measured yet (just after midnight, nothing synced): the intensity is unknown, not 0.
     co2: (H.intensity == null)
       ? {{v: '–', s: t('web.flow.co2_pending', 'No data yet')}}
@@ -11780,7 +11791,7 @@ _loadLsSettings();
         t('web.ev.last_n_months', 'last {{n}} months', {{n: monthlyKwh.length}});
       const titleRight = (monthlyPrice != null && monthlyPrice > 0)
         ? '<span style="font-size:11px;color:var(--muted);font-weight:400;text-transform:none">' +
-          monthlyPrice.toLocaleString(_locale(), {{minimumFractionDigits: 2, maximumFractionDigits: 2}}) + ' €/kWh' +
+          monthlyPrice.toLocaleString(_locale(), {{minimumFractionDigits: 2, maximumFractionDigits: 2}}) + '\u202f€/kWh' +
           (monthlyThreshold ? ' · ≥' + monthlyThreshold + ' W' : '') +
           '</span>'
         : '';
@@ -12531,7 +12542,7 @@ _loadLsSettings();
       '<div class="bat-gauge" title="' + esc(t('battery.soc','State of charge')) + '"><div class="bat-gauge-fill" style="width:' + Math.max(0, Math.min(100, soc)).toFixed(1) + '%;background:' + socCol + '"></div>' +
       '<div class="bat-gauge-text">' + soc.nf(0) + '\u202f%' + (cap > 0 ? ' · ' + stored.nf(1) + ' / ' + cap.nf(1) + '\u202fkWh' : '') + '</div></div>' +
       '<div class="metric-grid">' +
-      _mcRaw(t('battery.power','Power'), '<span style="color:' + pwCol + '">' + (pw > 50 ? '↓ ' : (pw < -50 ? '↑ ' : '')) + fmt(Math.abs(pw),0) + ' W</span>', ml[data.mode] || data.mode) +
+      _mcRaw(t('battery.power','Power'), '<span style="color:' + pwCol + '">' + (pw > 50 ? '↓ ' : (pw < -50 ? '↑ ' : '')) + fmt(Math.abs(pw),0) + '\u202fW</span>', ml[data.mode] || data.mode) +
       metricCardHtml(t('battery.eta','Forecast'), eta) +
       _mcRaw(t('battery.today_in_out','Today'), '<span style="color:' + SRC_COL.battery + '">↓ ' + _d1(data.today_charged_kwh) + '</span> · <span style="color:' + SRC_COL.grid + '">↑ ' + _d1(data.today_discharged_kwh) + '</span>', 'kWh · ' + t('battery.charged','Charged') + ' · ' + t('battery.discharged','Discharged')) +
       _mcRaw(t('battery.efficiency','Efficiency'), effTxt, t('battery.round_trip','round trip')) +
@@ -12572,10 +12583,10 @@ _loadLsSettings();
         '<span><span class="co2-dot" style="background:' + SRC_COL.battery + '"></span>' + esc(t('battery.discharged','Discharged')) + '</span>' +
         '<span><span class="co2-dot" style="background:#3b82f6"></span>' + esc(t('battery.soc_range','SOC low · high')) + '</span></div>' +
         '<div class="metric-grid" style="margin-top:8px">' +
-        metricCardHtml(t('battery.avg_in_day','Ø charged / day'), _d1(nDays ? sumIn / nDays : 0) + ' kWh', cap > 0 ? (nDays ? sumIn / nDays / cap * 100 : 0).nf(0) + '\u202f% ' + t('battery.of_capacity','of the capacity') : '') +
-        metricCardHtml(t('battery.avg_out_day','Ø discharged / day'), _d1(nDays ? sumOut / nDays : 0) + ' kWh', nDays + ' ' + t('battery.days_with_data','days with data')) +
-        metricCardHtml(t('battery.best_day','Biggest day'), best ? _d1(best.discharge_kwh) + ' kWh' : '–', best ? new Date(best.date).toLocaleDateString(_locale(), {{day:'2-digit', month:'2-digit'}}) + ' · ' + t('battery.discharged','Discharged').toLowerCase() : '') +
-        metricCardHtml(t('battery.grid_days','Days with grid charging'), String(gridDays), _d1(sumGrid) + ' kWh ' + t('battery.from_grid_short','from the grid')) +
+        metricCardHtml(t('battery.avg_in_day','Ø charged / day'), _d1(nDays ? sumIn / nDays : 0) + '\u202fkWh', cap > 0 ? (nDays ? sumIn / nDays / cap * 100 : 0).nf(0) + '\u202f% ' + t('battery.of_capacity','of the capacity') : '') +
+        metricCardHtml(t('battery.avg_out_day','Ø discharged / day'), _d1(nDays ? sumOut / nDays : 0) + '\u202fkWh', nDays + ' ' + t('battery.days_with_data','days with data')) +
+        metricCardHtml(t('battery.best_day','Biggest day'), best ? _d1(best.discharge_kwh) + '\u202fkWh' : '–', best ? new Date(best.date).toLocaleDateString(_locale(), {{day:'2-digit', month:'2-digit'}}) + ' · ' + t('battery.discharged','Discharged').toLowerCase() : '') +
+        metricCardHtml(t('battery.grid_days','Days with grid charging'), String(gridDays), _d1(sumGrid) + '\u202fkWh ' + t('battery.from_grid_short','from the grid')) +
         '</div></div>';
     }}
 
@@ -12599,7 +12610,7 @@ _loadLsSettings();
       '<div class="metric-grid">' +
       metricCardHtml(t('battery.cycles','Full cycles'), (data.equivalent_cycles != null ? data.equivalent_cycles.nf(2) : String(data.cycle_count)), st.cycles_per_year_est != null ? '≈ ' + st.cycles_per_year_est.nf(0) + ' ' + t('battery.per_year','per year') : '') +
       metricCardHtml(t('battery.avg_dod','Ø depth of discharge'), st.avg_dod_pct != null ? st.avg_dod_pct.nf(0) + '\u202f%' : '–', cyc.length + ' ' + t('battery.cycles_found','cycles found')) +
-      metricCardHtml(t('battery.throughput','Throughput / day'), _d1(st.throughput_kwh_per_day) + ' kWh', st.capacity_turnover_pct != null ? st.capacity_turnover_pct.nf(0) + '\u202f% ' + t('battery.of_capacity','of the capacity') : '') +
+      metricCardHtml(t('battery.throughput','Throughput / day'), _d1(st.throughput_kwh_per_day) + '\u202fkWh', st.capacity_turnover_pct != null ? st.capacity_turnover_pct.nf(0) + '\u202f% ' + t('battery.of_capacity','of the capacity') : '') +
       metricCardHtml(t('battery.time_full','Time full'), st.full_share_pct != null ? st.full_share_pct.nf(0) + '\u202f%' : '–', t('battery.time_full_note','surplus had nowhere to go')) +
       metricCardHtml(t('battery.time_empty','Time empty'), st.empty_share_pct != null ? st.empty_share_pct.nf(0) + '\u202f%' : '–', t('battery.time_empty_note','the house ran on the grid')) +
       metricCardHtml(t('battery.period_in_out','Charged · discharged'), _d1(data.total_charged_kwh) + ' · ' + _d1(data.total_discharged_kwh), 'kWh · ' + days + ' ' + t('battery.days','days')) +
@@ -12625,9 +12636,9 @@ _loadLsSettings();
       html += '<div class="card" style="margin-bottom:10px"><div class="card-title">💶 ' + esc(t('battery.money_title','What the battery earns')) + ' (' + (mo.days || 30) + ' ' + esc(t('battery.days','days')) + ')</div>' +
         '<div class="metric-grid">' +
         metricCardHtml(t('battery.money_net','Net benefit'), _eur(mo.net_eur), '≈ ' + (mo.year_est_eur || 0).nf(0) + '\u202f€ ' + t('battery.per_year','per year') + ' · ' + t('battery.seasonal','seasonally weighted')) +
-        metricCardHtml(t('battery.money_value','Grid power replaced'), _eur(mo.value_eur), _d1(mo.discharged_kwh) + ' kWh × ' + (ins.unit_price || 0).nf(2) + '\u202f€') +
+        metricCardHtml(t('battery.money_value','Grid power replaced'), _eur(mo.value_eur), _d1(mo.discharged_kwh) + '\u202fkWh × ' + (ins.unit_price || 0).nf(2) + '\u202f€') +
         metricCardHtml(t('battery.money_forgone','Feed-in given up'), '− ' + _eur(mo.pv_charge_forgone_eur), t('battery.money_forgone_note','the PV charge would have been paid') + ' ' + (ins.feed_in_tariff || 0).nf(3) + '\u202f€/kWh') +
-        metricCardHtml(t('battery.money_grid','Grid charging paid'), '− ' + _eur(mo.grid_charge_cost_eur), mo.per_kwh_eur != null ? _d2(mo.per_kwh_eur) + ' € ' + t('battery.per_kwh_out','per kWh delivered') : '') +
+        metricCardHtml(t('battery.money_grid','Grid charging paid'), '− ' + _eur(mo.grid_charge_cost_eur), mo.per_kwh_eur != null ? _d2(mo.per_kwh_eur) + '\u202f€ ' + t('battery.per_kwh_out','per kWh delivered') : '') +
         '</div></div>';
     }}
 

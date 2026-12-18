@@ -153,4 +153,66 @@
       });
     }
   } catch (e) { /* no prototype extension: callers fall back to seaFmt.num */ }
+
+  // A figure and its unit sit on one line (no-break space).  When such a value is wider than its
+  // card, the values of that grid shrink together (never below 11 px) instead of spilling out
+  // or splitting the unit off.  Runs right after the page changed (before paint), on resize and after a tab click.
+  var fitBusy = false, fitTimer = 0;
+  function fitMetrics() {
+    fitTimer = 0;
+    if (fitBusy || !document.querySelectorAll) return;
+    fitBusy = true;
+    try {
+      var vals = document.querySelectorAll('.metric-value');
+      var groups = [], i, v, g;
+      for (i = 0; i < vals.length; i++) {
+        v = vals[i];
+        if (v.style.fontSize) v.style.fontSize = '';   // only this helper sets it on a .metric-value
+        if (v.style.transition !== 'none') v.style.transition = 'none';   // a font-size transition would be measured mid-way
+        g = v.parentElement && v.parentElement.parentElement;
+        if (!g) continue;
+        if (!g.__seaG) { g.__seaG = []; groups.push(g); }
+        g.__seaG.push(v);
+      }
+      groups.forEach(function (gr) {
+        var list = gr.__seaG, k, ratio = 1, base = 0, el;
+        gr.__seaG = null;
+        for (k = 0; k < list.length; k++) {
+          el = list[k];
+          if (!el.clientWidth) continue;                     // hidden: measured when it shows
+          if (el.scrollWidth > el.clientWidth + 1) ratio = Math.min(ratio, el.clientWidth / el.scrollWidth);
+          base = parseFloat(getComputedStyle(el).fontSize) || base;
+        }
+        if (ratio < 1 && base) {
+          var px = Math.max(11, Math.floor(base * ratio * 0.97 * 10) / 10);
+          for (k = 0; k < list.length; k++) { list[k].style.fontSize = px + 'px'; }
+        }
+      });
+    } catch (e) { /* cosmetic only */ }
+    fitBusy = false;
+  }
+  function fitSoon() { if (!fitTimer) fitTimer = setTimeout(fitMetrics, 250); }
+  try {
+    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.documentElement) {
+      new MutationObserver(function (recs) {
+        fitMetrics();   // right in the mutation microtask: before the browser paints the new values
+        fitSoon();      // and once more when the grid widths have settled
+      }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+      window.addEventListener('resize', fitSoon);
+      // a tab switch only toggles a class: measure again after the click and once the pane settled
+      document.addEventListener('click', function () { fitSoon(); setTimeout(fitMetrics, 700); }, true);
+      window.addEventListener('load', function () { fitSoon(); setTimeout(fitMetrics, 1500); });
+      // a pane that becomes visible (class/style/hidden of the pane itself) is measured at once
+      var paneMo = new MutationObserver(function () { fitMetrics(); });
+      var watchPanes = function () {
+        var ps = document.querySelectorAll('.pane');
+        for (var i = 0; i < ps.length; i++) {
+          if (!ps[i].__seaWatch) { ps[i].__seaWatch = 1; paneMo.observe(ps[i], { attributes: true, attributeFilter: ['class', 'style', 'hidden'] }); }
+        }
+      };
+      document.addEventListener('DOMContentLoaded', watchPanes);
+      window.addEventListener('load', watchPanes);
+      window.seaFmt.fitMetrics = fitMetrics;
+    }
+  } catch (e) { /* no observer: values keep their size */ }
 })();

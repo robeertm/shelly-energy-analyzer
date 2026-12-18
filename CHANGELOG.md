@@ -1,5 +1,17 @@
 # Changelog
 
+## 17.14.1
+
+### Fixed
+
+- **A figure and its unit never part at a line break.** On narrow cards (Costs tab, "Dyn. tariff" forecast such as `148,49 €`) the unit could wrap alone into a second line and make one card taller than its neighbour. The space between number and unit is now a narrow no-break space everywhere it is built in the page scripts (cards, sub-lines, the energy-flow labels, the "grid-free days" hint), and a metric value that would still be wider than its card shrinks, together with all values of the same row of cards, down to a readable minimum, so the cards of a row keep one height. Works for long numbers (`1.148,49 €`) and wide unit names (Russian `кВт·ч`).
+- **Spot market heading shows one symbol.** The title carried the bolt twice (once from the text, once from the heading); all nine languages now show exactly one.
+- **The fixed-price label in the spot price chart is readable.** It sat on top of the bars; it is now drawn after the bars on a small filled pill with a border, in light and dark mode.
+
+### Tests
+
+- New checks for the no-break unit joint, the row-wide fitting of values, the single heading symbol and the label pill.
+
 ## 17.14.0
 
 ### Added

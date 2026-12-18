@@ -182,7 +182,7 @@ def test_dashboard_figures_use_the_page_language(lang):
     r = _page(lang, PAGE_TAIL)
     dec = EXPECT[lang]
     assert _plain(r["fmt"]).endswith(dec + "24 kWh"), r["fmt"]
-    assert "\u2009" in r["fmt"]   # card values: a thin space that may wrap in a narrow card
+    assert "\u202f" in r["fmt"]   # card values: unit never split from the figure (card font size follows the width)
     assert r["fmt_none"] == "—"
     assert r["fv_small"].startswith("1" + dec + "23"), r["fv_small"]
     assert r["fv_mid"].startswith("12" + dec + "3"), r["fv_mid"]
@@ -229,3 +229,60 @@ def test_every_page_gets_seaFmt_first_in_head():
     assert out.index("window.seaFmt") < out.index("<meta charset")
     assert _inject_numfmt(out) == out   # idempotent
     assert "</script></script>" not in out
+
+
+def test_figure_and_unit_in_cards_never_split():
+    """The card value keeps its unit on the same line (no-break space); a row too wide shrinks together."""
+    src = open(os.path.join(SRC, "services/webdash.py"), encoding="utf-8").read()
+    assert "'\\u202f' + unit" in src                      # fmt(): figure + no-break thin space + unit
+    assert re.search(r"\.metric-value \{\{[^}]*overflow-wrap: normal", src)
+    js = open(os.path.join(SRC, "web/static/numfmt.js"), encoding="utf-8").read()
+    assert "fitMetrics" in js and "'.metric-value'" in js
+
+
+def test_fit_shrinks_a_row_of_values_that_does_not_fit():
+    """node: the helper scales all values of one grid down together, never below 11 px."""
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    prog = r"""
+    const fs = require('fs');
+    function mk(w, sw, fsz){ return {clientWidth:w, scrollWidth:sw, style:{fontSize:''},
+      parentElement:null, fsz:fsz}; }
+    const grid = {};
+    const a = mk(100, 140, 22), b = mk(100, 90, 22);
+    a.parentElement = {parentElement: grid}; b.parentElement = {parentElement: grid};
+    global.window = {addEventListener(){}}; global.setTimeout = function(f){ return 1; };
+    global.getComputedStyle = function(e){ return {fontSize: e.fsz + 'px'}; };
+    global.document = {addEventListener(){}, documentElement:{getAttribute(){return 'de';}, lang:'de'},
+      querySelectorAll(){ return [a, b]; }};
+    global.MutationObserver = function(){ this.observe = function(){}; };
+    eval(fs.readFileSync(process.argv[1], 'utf8'));
+    window.seaFmt.fitMetrics();
+    console.log(JSON.stringify([a.style.fontSize, b.style.fontSize]));
+    """
+    out = subprocess.run(["node", "-e", prog, os.path.join(SRC, "web/static/numfmt.js")],
+                         capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    sizes = json.loads(out.stdout.strip().splitlines()[-1])
+    assert sizes[0] == sizes[1] and sizes[0].endswith("px")
+    px = float(sizes[0][:-2])
+    assert 11 <= px < 22
+
+
+def test_spot_chart_title_has_exactly_one_symbol():
+    """The translated title already carries the bolt; the page adds its own once and strips the other."""
+    from shelly_analyzer.i18n import _I18N as TRANSLATIONS
+    src = open(os.path.join(SRC, "services/webdash.py"), encoding="utf-8").read()
+    assert ".replace(/^[\\u26a1\\s]+/, '')" in src
+    for lang in LANGS:
+        title = TRANSLATIONS[lang]["spot.chart.title"]
+        shown = "⚡ " + re.sub(r"^[⚡\s]+", "", title)
+        assert shown.count("⚡") == 1, (lang, shown)
+
+
+def test_fixed_price_label_is_drawn_on_a_pill_after_the_bars():
+    src = open(os.path.join(SRC, "services/webdash.py"), encoding="utf-8").read()
+    i_label = src.index("_fxTxt = t('plots.dynprice.fixed'")
+    i_bars = src.index("ctx.fillRect(x, y, barW, barH);")
+    assert i_label > i_bars                                # drawn last = on top of the bars
+    assert "ctx.fillRect(pad.left + 2, _fxY, _fxW, 14)" in src   # solid background behind the text
