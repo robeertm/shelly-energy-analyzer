@@ -75,6 +75,7 @@ def test_route_serves_the_file():
     assert r.status_code == 200
     assert r.data.startswith(b"\xef\xbb\xbf")
     assert "attachment" in r.headers["Content-Disposition"]
+    assert r.headers["Content-Type"] == "text/csv; charset=utf-8"
 
 
 def test_dashboard_script_parses_and_export_buttons_are_escaped():

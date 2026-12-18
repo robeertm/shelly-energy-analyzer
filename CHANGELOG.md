@@ -6,6 +6,10 @@
 
 - **Wallbox charges as a CSV file (for the accountant).** The EV log tab has an "Export as CSV" row with two buttons, "Per charge" and "Per day", for the period selected in the filter bar (month, previous month, 3/6 months, week or a custom range). Columns: date, start, end, charges, kWh, cost, solar kWh, solar share, battery kWh, grid kWh, and a sum row. The file is built from the same charges the tab lists (one definition of a charge, its price and its source split), so the sum row equals the figures in the overview; charges whose energy source was not measured are priced at the flat tariff and leave the solar cells empty. A charge counts on the day it began. UTF-8 with byte-order mark for spreadsheet programs; semicolon and decimal comma in the Latin-script and Russian languages other than English, comma and point in English; date format follows the language. New endpoint `/api/ev_export.csv?per=session|day` (same period parameters as `/api/ev_sessions`). Texts in all nine languages.
 
+### Fixed
+
+- The CSV download sent its character set twice in the content type header; it is now sent once. The API tour of the end-to-end checks treats the CSV download like the PDF one (a file, not JSON).
+
 ## 17.14.1
 
 ### Fixed

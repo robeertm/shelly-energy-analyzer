@@ -96,7 +96,7 @@ def check_response(path: str, status: int, ctype: str, body: bytes):
         out.append(("http-5xx", "high", f"{status}: {text[:200]}"))
     if "Traceback (most recent call last)" in text:
         out.append(("traceback-in-body", "high", text[text.index("Traceback"):][:300]))
-    is_api = path.startswith("/api/") and not path.endswith(".pdf") and not any(path.startswith(p) for p in EXPECT_TEXT)
+    is_api = path.startswith("/api/") and not path.endswith((".pdf", ".csv")) and not any(path.startswith(p) for p in EXPECT_TEXT)
     if is_api and status < 500:
         if "json" not in ctype.lower():
             if status < 400 or status == 500:

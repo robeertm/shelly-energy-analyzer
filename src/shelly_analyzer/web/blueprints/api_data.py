@@ -223,7 +223,7 @@ def api_ev_export():
     d = res["data"]
     return Response(
         d["csv"].encode("utf-8"),
-        mimetype="text/csv; charset=utf-8",
+        mimetype="text/csv",  # Flask adds the charset
         headers={"Content-Disposition": f'attachment; filename="{d["filename"]}"',
                  "Cache-Control": "no-store"})
 
