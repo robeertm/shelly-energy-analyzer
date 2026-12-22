@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Metric card rows no longer end on a lone half row on wide screens.** Card groups with 7 or 11 cards (for example the records and economics card of the solar view) now end on a double-width card, 10 cards use five columns, and 1 or 2 cards share the full width.
+
 ## 17.15.1
 
 ### Fixed

@@ -2278,6 +2278,12 @@ _HTML_TEMPLATE = """<!doctype html>
       .metric-grid:has(> :nth-child(3):last-child), .nilm-metrics:has(> :nth-child(3):last-child),
       .metric-grid:has(> :nth-child(6):last-child), .nilm-metrics:has(> :nth-child(6):last-child),
       .metric-grid:has(> :nth-child(9):last-child), .nilm-metrics:has(> :nth-child(9):last-child) {{ grid-template-columns: repeat(3,1fr); }}
+      /* 10 cards: 5 x 2; 1-2 cards share the width; 7 and 11 cards end on a double-width card, so no row is left half empty */
+      .metric-grid:has(> :nth-child(10):last-child), .nilm-metrics:has(> :nth-child(10):last-child) {{ grid-template-columns: repeat(5,1fr); }}
+      .metric-grid:has(> :nth-child(2):last-child), .nilm-metrics:has(> :nth-child(2):last-child) {{ grid-template-columns: repeat(2,1fr); }}
+      .metric-grid:has(> :nth-child(1):last-child), .nilm-metrics:has(> :nth-child(1):last-child) {{ grid-template-columns: 1fr; }}
+      .metric-grid:has(> :nth-child(7):last-child) > :last-child, .nilm-metrics:has(> :nth-child(7):last-child) > :last-child,
+      .metric-grid:has(> :nth-child(11):last-child) > :last-child, .nilm-metrics:has(> :nth-child(11):last-child) > :last-child {{ grid-column: span 2; }}
     }}
     @media (min-width: 560px) and (max-width: 959px) {{
       .nilm-pattern-grid > :last-child:nth-child(odd) {{ grid-column: 1 / -1; }}
