@@ -6745,18 +6745,19 @@ function renderMonthCompare(d, box) {{
   let h = '<div class="card" style="margin-bottom:10px"><div class="card-title">' + t('web.mcmp.title', 'This month vs. previous month and same month last year') + '</div>' +
     '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">' +
     t('web.mcmp.sub', 'Each month up to day {{d}}, {{h}}:00', {{d: d.day, h: d.hour}}) + '</div>' +
-    '<div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr><th></th>' +
-    '<th style="text-align:right">' + esc(monthName(W.current, false)) + '</th>' +
-    '<th style="text-align:right">' + esc(monthName(W.previous_month, false)) + '</th>' +
-    '<th style="text-align:right">' + esc(monthName(W.previous_year, true)) + '</th></tr></thead><tbody>';
+    '<table class="data-table mcmp-table" style="width:100%;table-layout:fixed;font-size:12px"><thead><tr><th style="width:25%;padding:6px 4px"></th>' +
+    '<th style="text-align:right;padding:6px 4px">' + esc(monthName(W.current, false)) + '</th>' +
+    '<th style="text-align:right;padding:6px 4px">' + esc(monthName(W.previous_month, false)) + '</th>' +
+    '<th style="text-align:right;padding:6px 4px">' + esc(monthName(W.previous_year, true)) + '</th></tr></thead><tbody>';
   d.rows.forEach(function(row) {{
     const L = labels[row.metric];
-    h += '<tr><td>' + esc(L[0]) + '</td>' +
-      '<td style="text-align:right;font-weight:700">' + val(row.current, row.metric) + '</td>' +
-      '<td style="text-align:right"><div>' + val(row.previous_month, row.metric) + '</div><div style="font-size:11px">' + delta(row.delta_prev_month, row) + '</div></td>' +
-      '<td style="text-align:right"><div>' + val(row.previous_year, row.metric) + '</div><div style="font-size:11px">' + delta(row.delta_prev_year, row) + '</div></td></tr>';
+    const pc = 'padding:6px 4px;word-break:break-word;';
+    h += '<tr><td style="' + pc + '">' + esc(L[0]) + '</td>' +
+      '<td style="text-align:right;font-weight:700;' + pc + '">' + val(row.current, row.metric) + '</td>' +
+      '<td style="text-align:right;' + pc + '"><div>' + val(row.previous_month, row.metric) + '</div><div style="font-size:11px">' + delta(row.delta_prev_month, row) + '</div></td>' +
+      '<td style="text-align:right;' + pc + '"><div>' + val(row.previous_year, row.metric) + '</div><div style="font-size:11px">' + delta(row.delta_prev_year, row) + '</div></td></tr>';
   }});
-  h += '</tbody></table></div></div>';
+  h += '</tbody></table></div>';
   box.innerHTML = h;
 }}
 

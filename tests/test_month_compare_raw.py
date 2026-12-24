@@ -38,3 +38,8 @@ def test_grid_cost_and_pv_match_the_raw_rows(tmp_path: Path):
         pv_raw = float(p.kwh.abs().sum())
         assert abs(rows["production_kwh"][field] - pv_raw) <= 0.01 * pv_raw + 0.05, info
     assert out["day"] == now.day
+    # The simulated history is 70 days: the same month last year holds no data
+    # and must read as unknown, not as a measured zero.
+    for m in ("consumption_kwh", "cost_eur", "production_kwh"):
+        assert rows[m]["previous_year"] is None, m
+        assert rows[m]["delta_prev_year"] is None, m

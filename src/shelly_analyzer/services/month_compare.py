@@ -62,6 +62,12 @@ def _window_figures(db, cfg, start_ts: int, end_ts: int, *, unit_price: float,
     rc = report_consumption(db, cfg, start_ts, end_ts, unit_price=unit_price,
                             feed_in_tariff=feed_in, totals_only=True)
     bal = rc.balance
+    # No stored data at all in this window (a month before the installation
+    # began): unknown, never a measured zero.
+    if (float(rc.total_kwh or 0.0) <= 0 and float(bal.grid_import_kwh or 0.0) <= 0
+            and float(bal.pv_production_kwh or 0.0) <= 0
+            and not any(v > 0 for v in rc.kwh_by_key.values())):
+        return fig
     fig["consumption_kwh"] = round(float(rc.total_kwh or 0.0), 2)
     fig["cost_eur"] = round(float(rc.total_cost or 0.0), 2)
     if getattr(bal, "has_pv", False):
