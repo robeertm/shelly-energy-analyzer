@@ -125,6 +125,11 @@ def api_compare():
     return _action_endpoint("compare")
 
 
+@bp.route("/api/month_compare")
+def api_month_compare():
+    return _action_endpoint("month_compare")
+
+
 @bp.route("/api/anomalies")
 def api_anomalies():
     return _action_endpoint("anomalies")

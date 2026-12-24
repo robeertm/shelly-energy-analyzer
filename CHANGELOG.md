@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Costs tab: this month against the previous month and the same month last year.** One card compares consumption, generation, cost, self-sufficiency and CO2, with arrows and percent (points for self-sufficiency). Every month is cut at the same day and hour, so a half month is never set against a whole one. A figure the installation cannot measure is left out, and a month without a base shows a dash instead of a percent. All nine languages.
+
 ## 17.15.2
 
 ### Fixed

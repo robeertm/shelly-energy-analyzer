@@ -4440,6 +4440,40 @@ class ActionDispatcher:
                 logger.debug("solar overview failed", exc_info=True)
                 return {"ok": False, "error": str(e)}
 
+        # --- Month so far against previous month and same month last year ---
+        if action == "month_compare":
+            try:
+                from shelly_analyzer.services.month_compare import compute_month_compare
+                _tzm = ZoneInfo("Europe/Berlin")
+                _nowm = datetime.now(_tzm)
+                try:
+                    _um = float(self.cfg.pricing.effective_pricing_for_date(date.today()).unit_price_gross())
+                except Exception:
+                    _um = float(getattr(getattr(self.cfg, "pricing", None), "electricity_price_eur_per_kwh", 0.30) or 0.30)
+                _sm = getattr(self.cfg, "solar", None)
+                _fim = (float(_sm.effective_feed_in_for_date(date.today()))
+                        if _sm is not None else 0.082)
+                _cc = getattr(self.cfg, "co2", None)
+                _zm = str(getattr(_cc, "bidding_zone", "DE_LU") or "DE_LU")
+                _fallback_g = self._configured_co2_g()
+
+                def _imap_m(s_ts, e_ts):
+                    df = self.storage.db.query_co2_intensity(_zm, s_ts, e_ts + 3600)
+                    if df is None or df.empty:
+                        return {}, _fallback_g
+                    ci = pd.to_numeric(df["intensity_g_per_kwh"], errors="coerce")
+                    avg = float(ci.mean())
+                    if not (avg == avg) or avg <= 0:
+                        avg = _fallback_g
+                    return ({int(h): float(v) for h, v in zip(df["hour_ts"], ci.fillna(avg))}, avg)
+
+                return compute_month_compare(self.storage.db, self.cfg, _nowm,
+                                             unit_price=_um, feed_in=_fim,
+                                             intensity_for=_imap_m)
+            except Exception as e:
+                logger.debug("month compare failed", exc_info=True)
+                return {"ok": False, "error": str(e)}
+
         # --- Compare data ---
         if action == "compare":
             try:

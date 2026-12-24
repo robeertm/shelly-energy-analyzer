@@ -6692,9 +6692,72 @@ async function loadCosts() {{
     const data = await r.json();
     if (!_tabSkipRender('costs', el, data)) renderCosts(data, el);
     _saveCachedPayload('costs', data);
+    loadMonthCompare();
   }} catch(e) {{
     _tabFail(el, e, quiet);
   }}
+}}
+
+/* ── This month so far against the previous month and the same month last year ── */
+async function loadMonthCompare() {{
+  const box = document.getElementById('mcmp-card');
+  if (!box) return;
+  try {{
+    const r = await fetch(seaUrl('/api/month_compare'));
+    if (!r.ok) throw new Error(r.status);
+    renderMonthCompare(await r.json(), box);
+  }} catch(e) {{
+    box.innerHTML = '';
+  }}
+}}
+
+function renderMonthCompare(d, box) {{
+  if (!d || !d.ok || !d.rows || !d.rows.length) {{ box.innerHTML = ''; return; }}
+  const lang = document.documentElement.lang || 'de';
+  const W = {{}};
+  (d.windows || []).forEach(function(w) {{ W[w.key] = w; }});
+  function monthName(w, withYear) {{
+    if (!w) return '';
+    return new Intl.DateTimeFormat(lang, withYear ? {{month: 'short', year: 'numeric'}} : {{month: 'short'}})
+      .format(new Date(Date.UTC(w.year, w.month - 1, 15)));
+  }}
+  const labels = {{
+    consumption_kwh: [t('web.mcmp.consumption', 'Consumption'), 'kWh', 1],
+    production_kwh:  [t('web.mcmp.production', 'Generation'), 'kWh', 1],
+    cost_eur:        [t('web.mcmp.cost', 'Cost'), '\u20ac', 2],
+    autarky_pct:     [t('web.mcmp.autarky', 'Self-sufficiency'), '%', 1],
+    co2_kg:          [t('web.mcmp.co2', 'CO\u2082'), 'kg', 1],
+  }};
+  function val(v, m) {{
+    const L = labels[m];
+    if (v == null) return '\u2013';
+    return Number(v).toLocaleString(lang, {{minimumFractionDigits: L[2], maximumFractionDigits: L[2]}}) + '\u202f' + L[1];
+  }}
+  function delta(v, row) {{
+    if (v == null) return '<span style="color:var(--muted)">\u2013</span>';
+    const arrow = v > 0 ? '\u25b2' : v < 0 ? '\u25bc' : '\u25b6';
+    const good = v === 0 ? null : ((v < 0) === !!row.lower_is_better);
+    const col = good === null ? 'var(--muted)' : good ? '#16a34a' : '#dc2626';
+    const txt = (v > 0 ? '+' : '') + Number(v).toLocaleString(lang, {{minimumFractionDigits: 1, maximumFractionDigits: 1}}) +
+      (row.delta_unit === 'pp' ? '\u202f' + t('web.mcmp.pp', 'pp') : '\u202f%');
+    return '<span style="color:' + col + ';font-weight:700;white-space:nowrap">' + arrow + ' ' + txt + '</span>';
+  }}
+  let h = '<div class="card" style="margin-bottom:10px"><div class="card-title">' + t('web.mcmp.title', 'This month vs. previous month and same month last year') + '</div>' +
+    '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">' +
+    t('web.mcmp.sub', 'Each month up to day {{d}}, {{h}}:00', {{d: d.day, h: d.hour}}) + '</div>' +
+    '<div style="overflow-x:auto"><table class="data-table" style="width:100%"><thead><tr><th></th>' +
+    '<th style="text-align:right">' + esc(monthName(W.current, false)) + '</th>' +
+    '<th style="text-align:right">' + esc(monthName(W.previous_month, false)) + '</th>' +
+    '<th style="text-align:right">' + esc(monthName(W.previous_year, true)) + '</th></tr></thead><tbody>';
+  d.rows.forEach(function(row) {{
+    const L = labels[row.metric];
+    h += '<tr><td>' + esc(L[0]) + '</td>' +
+      '<td style="text-align:right;font-weight:700">' + val(row.current, row.metric) + '</td>' +
+      '<td style="text-align:right"><div>' + val(row.previous_month, row.metric) + '</div><div style="font-size:11px">' + delta(row.delta_prev_month, row) + '</div></td>' +
+      '<td style="text-align:right"><div>' + val(row.previous_year, row.metric) + '</div><div style="font-size:11px">' + delta(row.delta_prev_year, row) + '</div></td></tr>';
+  }});
+  h += '</tbody></table></div></div>';
+  box.innerHTML = h;
 }}
 
 function renderCosts(data, el) {{
@@ -6714,6 +6777,7 @@ function renderCosts(data, el) {{
       metricCardHtml(t('web.costs.year', 'Year'), fmt(s.year_eur,2,'\u20ac'), fmt(s.year_kwh,3,'kWh')) +
       '</div></div>';
   }}
+  html += '<div id="mcmp-card"></div>';
   // \u2500\u2500 Energy balance (grid import / feed-in / self-consumption / tenant) \u2500\u2500
   if (data.balance_present && data.balance) {{
     var bcols = ['today','week','month','year'];
@@ -15799,6 +15863,20 @@ class _Handler(BaseHTTPRequestHandler):
                     qs = parse_qs(parsed.query or "")
                     params_cmp: Dict[str, Any] = {k: (v[0] if isinstance(v, list) and v else v) for k, v in qs.items()}
                     payload = self.dashboard.on_action("compare", params_cmp)
+                except Exception as e:
+                    payload = {"ok": False, "error": str(e)}
+                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if path_only.startswith("/api/month_compare"):
+                try:
+                    payload = self.dashboard.on_action("month_compare", {})
                 except Exception as e:
                     payload = {"ok": False, "error": str(e)}
                 body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
