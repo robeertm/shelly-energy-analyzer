@@ -16,11 +16,23 @@ from shelly_analyzer.io.storage import Storage  # noqa: E402
 from shelly_analyzer.services import month_compare as mc  # noqa: E402
 
 
-def test_grid_cost_and_pv_match_the_raw_rows(tmp_path: Path):
+FIXED = datetime(2026, 12, 17, 14, 30, tzinfo=sim.TZ)
+
+
+class _FrozenDateTime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return FIXED if tz is None else FIXED.astimezone(tz)
+
+
+def test_grid_cost_and_pv_match_the_raw_rows(tmp_path: Path, monkeypatch):
+    # The clock is pinned: the simulated history and the card both end at
+    # the same instant, whatever the real time is.
+    monkeypatch.setattr(sim, "datetime", _FrozenDateTime)
     sim.run(tmp_path, 70, 7)
     cfg = load_config(tmp_path / "config.json")
     db = Storage(tmp_path / "data").db
-    now = datetime.now(sim.TZ)
+    now = FIXED
     out = mc.compute_month_compare(db, cfg, now, unit_price=0.32, feed_in=0.082)
     rows = {r["metric"]: r for r in out["rows"]}
     wins = mc.month_windows(now)
