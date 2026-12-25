@@ -2248,6 +2248,9 @@ _HTML_TEMPLATE = """<!doctype html>
       .bat-cycles .col-narrow {{ display:none; }}
       .bat-cycles th, .bat-cycles td {{ padding:5px 1px; font-size:10.5px; }}
       .pane select {{ min-width:0; max-width:100%; text-overflow:ellipsis; }}
+      .bat-cycles td:first-child {{ white-space:normal; }}
+      .pane .metric-label, .pane .metric-sub, .pane th, .pane button, .pane .nilm-stat-lbl {{ text-wrap:balance; }}
+      .pane div, .pane span {{ text-wrap:pretty; }}
       /* Energy balance: five columns have to fit a phone-wide card in every
          language (long labels such as "Сегодня"), so tighten the cells instead
          of letting the right-hand columns run out of the card. */
@@ -8898,7 +8901,7 @@ function renderSolar(data, el) {{
   html += '<div><div style="font-size:24px;font-weight:700">' + load.nf(1) + ' <span style="font-size:13px;color:var(--muted)">kWh ' + t('web.solar.house_used', 'House consumption') + '</span></div>';
   html += flowBar([[direct, SRC_COL.solar, t('web.solar.from_sun', 'From the sun'), load], [dis, SRC_COL.battery, t('web.solar.from_battery', 'From the battery'), load], [imp, SRC_COL.grid, t('web.solar.from_grid', 'From the grid'), load]]);
   html += '</div></div>';
-  html += '<div class="metric-grid" style="margin-top:10px">';
+  html += '<div class="metric-grid" data-layout-ok="last card fills the row by design" style="margin-top:10px">';
   html += metricCardHtml(t('web.dash.autarky', 'Autarky'), fmt(data.autarky_pct, 1, '%'), t('web.solar.autarky_note', 'of the load not bought'));
   html += metricCardHtml(t('web.solar.self_rate', 'Self-consumption rate'), fmt(data.self_consumption_pct, 1, '%'), t('web.solar.self_rate_note', 'of the production kept'));
   html += metricCardHtml(t('web.dash.savings', 'Savings'), fmt(data.savings_eur, 2, '€'), (data.served_kwh || 0).nf(1) + '\u202fkWh × ' + (data.unit_price || 0).nf(3) + '\u202f€');
@@ -12123,7 +12126,7 @@ _loadLsSettings();
         html += '<tr style="border-top:1px solid var(--border)">';
         html += '<td style="padding:4px 6px">' + esc(dev.name) + '</td>';
         html += '<td style="padding:4px 6px;color:var(--muted)">' + (dev.kind === 'em' ? ('⚡ ' + t('cal.kind_meter', 'Messgerät')) : ('🔌 ' + t('cal.kind_switch', 'Schalter'))) + '</td>';
-        html += '<td style="padding:4px 6px"><select onchange="setDeviceParent(\\u0027' + esc(dev.key) + '\\u0027, this.value)" style="font-size:13px;padding:3px">' + _calParentOptions(dev) + '</select></td>';
+        html += '<td style="padding:4px 6px"><select onchange="setDeviceParent(\\u0027' + esc(dev.key) + '\\u0027, this.value)" style="font-size:13px;padding:3px;min-width:9rem;max-width:none;text-overflow:clip">' + _calParentOptions(dev) + '</select></td>';
         html += '<td style="padding:4px 6px">' + (_isEmChild
           ? ('<label style="cursor:pointer;font-size:12px;color:var(--muted)"><input type="checkbox"' + (dev.deduct_from_parent ? ' checked' : '') + ' onchange="setDeviceDeduct(\\u0027' + esc(dev.key) + '\\u0027, this.checked)"> ' + t('cal.deduct_tenant', 'Mieter') + '</label>')
           : '') + '</td>';
@@ -13070,7 +13073,7 @@ _loadLsSettings();
 
     // ── Badges ───────────────────────────────────────────────
     html += '<div class="card" style="margin-top:10px"><div style="font-size:12px;font-weight:650;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">\U0001f3c6 ' + t('web.goals.badges', 'Abzeichen') + ' (' + (data.unlocked_count||0) + '/' + (data.total_badges||0) + ')</div>';
-    html += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">';
+    html += '<div data-layout-ok="badge list, last row may be short" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px">';
     (data.badges || []).forEach(function(b) {{
       var unlocked = b.unlocked;
       html += '<div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center">';

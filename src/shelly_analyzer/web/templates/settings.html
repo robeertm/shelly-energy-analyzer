@@ -67,6 +67,12 @@ select{max-width:100%;min-width:0}
 .section-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;
 padding-top:12px;border-top:1px solid var(--border)}
 .hint{font-size:.75rem;color:var(--muted);margin-top:2px}
+.hint,.section p,.card>p{max-width:75ch}
+.field{min-width:0}.field>select{width:100%}
+.section-actions{flex-wrap:wrap}
+.dev-actions{align-items:stretch}
+button{text-wrap:balance}
+@media(max-width:520px){.field>select{font-size:.8rem}}
 .urdb-block{margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
 .urdb-block h3{margin:0 0 4px;font-size:.92rem;font-weight:600;color:var(--fg)}
 .urdb-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
