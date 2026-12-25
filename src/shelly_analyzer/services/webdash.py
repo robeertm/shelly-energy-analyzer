@@ -2246,7 +2246,7 @@ _HTML_TEMPLATE = """<!doctype html>
     @media (max-width: 520px) {{
       .solar-fc-table .col-narrow {{ display:none; }}
       .bat-cycles .col-narrow {{ display:none; }}
-      .bat-cycles th, .bat-cycles td {{ padding:5px 2px; font-size:11px; }}
+      .bat-cycles th, .bat-cycles td {{ padding:5px 1px; font-size:10.5px; }}
       .pane select {{ min-width:0; max-width:100%; text-overflow:ellipsis; }}
       /* Energy balance: five columns have to fit a phone-wide card in every
          language (long labels such as "Сегодня"), so tighten the cells instead
