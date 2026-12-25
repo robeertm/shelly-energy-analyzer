@@ -5,6 +5,9 @@ Run via nas_rundgang.py with --bei tests/e2e/common.py --bei tests/e2e/installat
 import os, sys, json, time, statistics, tempfile
 from pathlib import Path
 sys.path.insert(0, os.environ.get("RUNDGANG_BEILAGE", "."))
+_q = os.environ.get("RUNDGANG_QUELLE", ".")
+for _p in (_q + "/src", _q + "/scripts"):
+    sys.path.insert(0, _p)
 from rundgang_lib import Rundgang
 from playwright.sync_api import sync_playwright
 from common import Server, make_tmp, rm_tree
