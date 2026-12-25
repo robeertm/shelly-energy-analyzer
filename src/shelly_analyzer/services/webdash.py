@@ -2240,6 +2240,7 @@ _HTML_TEMPLATE = """<!doctype html>
     .bat-legend {{ display:flex; flex-wrap:wrap; gap:4px 14px; font-size:11px; margin:6px 4px 0; }}
     .bat-chips {{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }}
     .bat-chip {{ font-size:11.5px; padding:4px 9px; border-radius:999px; background:var(--chipbg); }}
+    .pane p {{ max-width: 80ch; }}
     .bat-cycles {{ width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric: tabular-nums; }}
     .bat-cycles th {{ font-weight:600; color:var(--muted); text-align:right; padding:4px 6px; border-bottom:1px solid var(--border); white-space:nowrap; }}
     .bat-cycles td {{ text-align:right; padding:5px 6px; border-bottom:1px solid var(--border); white-space:nowrap; }}
@@ -2249,6 +2250,7 @@ _HTML_TEMPLATE = """<!doctype html>
       .bat-cycles th, .bat-cycles td {{ padding:5px 1px; font-size:10.5px; }}
       .pane select {{ min-width:0; max-width:100%; text-overflow:ellipsis; }}
       .bat-cycles td:first-child {{ white-space:normal; }}
+      .bat-cycles td:first-child {{ text-wrap:balance; }}
       .pane .metric-label, .pane .metric-sub, .pane th, .pane button, .pane .nilm-stat-lbl {{ text-wrap:balance; }}
       .pane div, .pane span {{ text-wrap:pretty; }}
       /* Energy balance: five columns have to fit a phone-wide card in every
