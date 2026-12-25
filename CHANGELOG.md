@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- **Phone layout pass (WebKit 390):** the Plots header buttons and the raw-data switch reach 44 px tap size, the battery cycle table fits the card without a cut-off column, long select texts (calibration, billing mode) are cut with an ellipsis instead of overflowing, settings buttons no longer shrink below their word, and the CO2 stat labels no longer leave a three-character last line.
+- **Phone layout pass (WebKit 390):** the Plots header buttons and the raw-data switch reach 44 px tap size, the battery cycle table fits the card without a cut-off column, long select texts (calibration, billing mode) are cut with an ellipsis instead of overflowing, and the CO2 stat labels no longer leave a three-character last line.
 
 ## 17.16.0
 
