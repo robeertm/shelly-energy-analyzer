@@ -11,6 +11,9 @@ for _p in (_q + "/src", _q + "/scripts"):
 from rundgang_lib import Rundgang
 from playwright.sync_api import sync_playwright
 from common import Server, make_tmp, rm_tree
+import installations
+import common
+installations.ROOT = common.ROOT
 from installations import materialize
 
 INST = os.environ.get("SEA_INST", "f")
