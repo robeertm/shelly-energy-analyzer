@@ -2231,6 +2231,7 @@ _HTML_TEMPLATE = """<!doctype html>
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: .3px;
+      text-wrap: balance;
     }}
     .co2-dot {{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:middle; }}
     .bat-gauge {{ position:relative; height:22px; border-radius:11px; background:var(--chipbg); overflow:hidden; margin:4px 0 10px; }}
@@ -2245,7 +2246,8 @@ _HTML_TEMPLATE = """<!doctype html>
     @media (max-width: 520px) {{
       .solar-fc-table .col-narrow {{ display:none; }}
       .bat-cycles .col-narrow {{ display:none; }}
-      .bat-cycles th, .bat-cycles td {{ padding:5px 3px; font-size:11.5px; }}
+      .bat-cycles th, .bat-cycles td {{ padding:5px 2px; font-size:11px; }}
+      .pane select {{ min-width:0; max-width:100%; text-overflow:ellipsis; }}
       /* Energy balance: five columns have to fit a phone-wide card in every
          language (long labels such as "Сегодня"), so tighten the cells instead
          of letting the right-hand columns run out of the card. */
@@ -13356,6 +13358,9 @@ _PLOTS_TEMPLATE = """<!doctype html>
       .topbar { flex-direction: column; align-items: flex-start; }
       .nav { width: 100%; flex-wrap: wrap; }
       .nav .lab { display:none; }
+      .nav a, .nav button { min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; }
+      .ctrl label:has(> input[type=checkbox]) { min-height:44px; display:flex; align-items:center; gap:8px; }
+      input[type=checkbox] { width:auto; }
       .controls { gap: 8px; }
       .ctrl { min-width: 100%; }
       select, input { width: 100%; }
