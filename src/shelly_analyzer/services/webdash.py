@@ -6868,7 +6868,11 @@ function renderYearReview(d, box) {{
   }} else {{
     h += '<p class="info-msg">' + t('web.yr.no_prev', 'No data for {{y}} to compare with.', {{y: d.year - 1}}) + '</p>';
   }}
-  h += '<p style="font-size:12px;margin:10px 0 0"><a href="#" onclick="return _yrToMonth()">' +
+  h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.yx.title', 'Take the year with you') + '</div>' +
+    '<p style="font-size:12px;margin:0 0 6px;color:var(--muted)">' + t('web.yx.hint', 'Consumption and cost per month and meter, for utility bills or tax.') + '</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    ['csv', 'xlsx'].map(function(f) {{ return '<a class="btn" style="min-height:44px;display:inline-flex;align-items:center" href="' + seaUrl('/api/year_export?fmt=' + f + '&year=' + d.year) + '" download>' + (f === 'csv' ? t('web.yx.csv', 'Download CSV') : t('web.yx.xlsx', 'Download Excel')) + '</a>'; }}).join('') + '</div>' +
+    '<p style="font-size:12px;margin:10px 0 0"><a href="#" onclick="return _yrToMonth()">' +
     t('web.yr.month_link', 'Compare this month with earlier months') + '</a></p></div>';
   box.innerHTML = h;
 }}
@@ -16072,6 +16076,34 @@ class _Handler(BaseHTTPRequestHandler):
                 body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if path_only.startswith("/api/year_export"):
+                try:
+                    _yq = parse_qs(urlparse(self.path).query)
+                    _res = self.dashboard.on_action("year_export", {
+                        "year": _yq.get("year", [""])[0], "fmt": _yq.get("fmt", [""])[0]})
+                except Exception as e:
+                    _res = {"ok": False, "error": str(e)}
+                if isinstance(_res, dict) and _res.get("ok"):
+                    _d = _res["data"]
+                    if _d.get("xlsx"):
+                        body = _d["bytes"]
+                        _ct = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    else:
+                        body = _d["csv"].encode("utf-8")
+                        _ct = "text/csv; charset=utf-8"
+                    self.send_response(200)
+                    self.send_header("Content-Type", _ct)
+                    self.send_header("Content-Disposition", 'attachment; filename="%s"' % _d["filename"])
+                else:
+                    body = json.dumps({"ok": False, "error": (_res or {}).get("error", "error")}).encode("utf-8")
+                    self.send_response(400)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
