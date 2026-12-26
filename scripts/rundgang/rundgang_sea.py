@@ -46,7 +46,7 @@ with Server(tmp) as srv, sync_playwright() as pw:
             if zelle["farbe"] == "hell":
                 for lang in ("de",):
                     srv.set_language(lang)
-                    rg.gehe_zu(s, srv.url + "/"); rg.ruhig(s); time.sleep(1.5)
+                    rg.gehe_zu(s, srv.url + "/"); s.reload(); rg.ruhig(s); time.sleep(4)
                     rg.foto(s, "start-" + lang, zelle, sprache=lang); rg.layout(s, zelle, "start-" + lang)
                     rg.gehe_zu(s, srv.url + "/settings"); rg.ruhig(s, max_s=10); time.sleep(1.5)
                     rg.foto(s, "settings-" + lang, zelle, sprache=lang); rg.layout(s, zelle, "settings-" + lang)

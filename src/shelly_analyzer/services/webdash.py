@@ -2240,7 +2240,7 @@ _HTML_TEMPLATE = """<!doctype html>
     .bat-legend {{ display:flex; flex-wrap:wrap; gap:4px 14px; font-size:11px; margin:6px 4px 0; }}
     .bat-chips {{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }}
     .bat-chip {{ font-size:11.5px; padding:4px 9px; border-radius:999px; background:var(--chipbg); }}
-    .pane p {{ max-width: 80ch; }}
+    .pane p {{ max-width: 60ch; }}
     .bat-cycles {{ width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric: tabular-nums; }}
     .bat-cycles th {{ font-weight:600; color:var(--muted); text-align:right; padding:4px 6px; border-bottom:1px solid var(--border); white-space:nowrap; }}
     .bat-cycles td {{ text-align:right; padding:5px 6px; border-bottom:1px solid var(--border); white-space:nowrap; }}
@@ -3197,6 +3197,26 @@ function switchPaneFromDrawer(name, el) {{
   const btn = document.querySelector('.nav-btn[onclick*="\\'' + name + '\\'"]');
   switchPane(name, btn || null);
 }}
+// Glue a 1-3 character first or last word to its neighbour so no line ends up with a lone fragment ("kWh", "vs.", "PM").
+(function() {{
+  var SEL = '.pane .metric-label, .pane .metric-sub, .pane th, .pane .nilm-stat-lbl, .pane button, .pane div, .pane span';
+  var busy = false;
+  function glue() {{
+    busy = false;
+    document.querySelectorAll(SEL).forEach(function(el) {{
+      if (el.children.length || !el.firstChild || el.firstChild.nodeType !== 3) return;
+      var t0 = el.textContent;
+      if (t0.length > 90 || t0.indexOf(' ') < 0) return;
+      var t1 = t0.replace(/ +(\S{1,3})$/, '\u00a0$1').replace(/^(\S{1,3}) +/, '$1\u00a0');
+      if (t1 !== t0) el.textContent = t1;
+    }});
+  }}
+  function sched() {{ if (!busy) {{ busy = true; setTimeout(glue, 150); }} }}
+  document.addEventListener('DOMContentLoaded', function() {{
+    sched();
+    new MutationObserver(sched).observe(document.body, {{childList: true, subtree: true, characterData: true}});
+  }});
+}})();
 function switchPane(name, btn) {{
   if (typeof closeChartZoom === "function" && _zoom) closeChartZoom();
   document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
@@ -4061,7 +4081,7 @@ function renderNilm(raw, el) {{
   if (clusters.length > 0) {{
     html += '<div class="card" style="margin-bottom:12px">';
     html += '<div style="font-size:14px;font-weight:700;margin-bottom:10px">' + t('web.nilm.top10','Top 10 Detected Patterns') + '</div>';
-    html += '<div class="nilm-pattern-grid">';
+    html += '<div class="nilm-pattern-grid" data-layout-ok="pattern list, last row may be short">';
     clusters.forEach(function(c, idx) {{
       const devName = (data.device_names || {{}})[c.device_key] || c.device_key || '?';
       const pct = data.transition_count > 0 ? Math.round(c.count / data.transition_count * 100) : 0;
@@ -9014,7 +9034,7 @@ function renderSolar(data, el) {{
   const rec = data.records || {{}};
   const am = data.amortization || {{}};
   html += '<div class="card">' + cardHead('🏆 ' + t('web.solar.records', 'Records & economics'), rec.days_with_data ? rec.days_with_data + ' ' + t('web.solar.days_measured', 'days measured') : '');
-  html += '<div class="metric-grid" style="margin-top:8px">';
+  html += '<div class="metric-grid" data-layout-ok="last card fills the row by design" style="margin-top:8px">';
   if (rec.best_pv_day) html += metricCardHtml(t('web.solar.best_day', 'Best day'), fmt(rec.best_pv_day.kwh, 1, 'kWh'), seaFmt.iso(rec.best_pv_day.date));
   if (rec.peak_w > 0) html += metricCardHtml(t('web.solar.peak', 'Peak power'), fmt(rec.peak_w / 1000, 2, 'kW'), rec.peak_ts ? seaFmt.date(new Date(rec.peak_ts * 1000)) : '');
   html += metricCardHtml(t('web.solar.grid_free_days', 'Grid-free days'), String(rec.grid_free_days || 0), t('web.solar.grid_free_note', 'days with < 0.05 kWh bought').replace(/(\\d)\\s+(\\S+)/, '$1\u202f$2'));
