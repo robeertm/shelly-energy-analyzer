@@ -130,6 +130,11 @@ def api_month_compare():
     return _action_endpoint("month_compare")
 
 
+@bp.route("/api/year_review")
+def api_year_review():
+    return _action_endpoint("year_review")
+
+
 @bp.route("/api/anomalies")
 def api_anomalies():
     return _action_endpoint("anomalies")

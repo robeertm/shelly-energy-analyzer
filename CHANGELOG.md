@@ -1,5 +1,11 @@
 # Changelog
 
+## 17.17.0
+
+### Added
+
+- **Costs tab: year in review.** A calm card below the month comparison shows the year's consumption, cost, generation, self-sufficiency and CO2, the highest day and hour, a month-by-month list, the five biggest consumers and the comparison with the previous year. The year can be picked (current and the three before); a running year ends at the current hour and is compared with the previous year over the same stretch. The months are summed from the same figures as the month card, so they always add up; a year or month without measurements shows a dash, never a made-up zero. New endpoint `/api/year_review?year=`, cached for ten minutes. All nine languages.
+
 ## 17.16.0
 
 ### Added

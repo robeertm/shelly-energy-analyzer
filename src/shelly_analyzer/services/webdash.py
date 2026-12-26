@@ -6693,6 +6693,7 @@ async function loadCosts() {{
     if (!_tabSkipRender('costs', el, data)) renderCosts(data, el);
     _saveCachedPayload('costs', data);
     loadMonthCompare();
+    loadYearReview();
   }} catch(e) {{
     _tabFail(el, e, quiet);
   }}
@@ -6761,6 +6762,113 @@ function renderMonthCompare(d, box) {{
   box.innerHTML = h;
 }}
 
+/* ── Year in review: totals, months, peaks, biggest consumers, previous year ── */
+var _yrYear = null;
+function _yrToMonth() {{ const e = document.getElementById('mcmp-card'); if (e) e.scrollIntoView({{behavior: 'smooth'}}); return false; }}
+async function loadYearReview(year) {{
+  const box = document.getElementById('yr-card');
+  if (!box) return;
+  if (year) _yrYear = year;
+  try {{
+    const r = await fetch(seaUrl('/api/year_review' + (_yrYear ? '?year=' + _yrYear : '')));
+    if (!r.ok) throw new Error(r.status);
+    renderYearReview(await r.json(), box);
+  }} catch(e) {{
+    box.innerHTML = '';
+  }}
+}}
+
+function renderYearReview(d, box) {{
+  if (!d || !d.ok) {{ box.innerHTML = ''; return; }}
+  const lang = document.documentElement.lang || 'de';
+  const nowY = new Date().getFullYear();
+  const T = d.totals || {{}};
+  function num(v, dig) {{
+    return Number(v).toLocaleString(lang, {{minimumFractionDigits: dig, maximumFractionDigits: dig}});
+  }}
+  function mname(m, style) {{
+    return new Intl.DateTimeFormat(lang, {{month: style}}).format(new Date(Date.UTC(2001, m - 1, 15)));
+  }}
+  const sel = '<select aria-label="' + esc(t('web.yr.year', 'Year')) + '" onchange="loadYearReview(parseInt(this.value,10))" style="float:right;font-size:13px;min-height:32px">' +
+    [0, 1, 2, 3].map(function(i) {{ const y = nowY - i; return '<option value="' + y + '"' + (y === d.year ? ' selected' : '') + '>' + y + '</option>'; }}).join('') + '</select>';
+  let h = '<div class="card" style="margin-bottom:10px">' + sel + '<div class="card-title">' + t('web.yr.title', 'Year in review {{y}}', {{y: d.year}}) + '</div>';
+  if (!d.has_data) {{
+    box.innerHTML = h + '<p class="info-msg">' + t('web.yr.nodata', 'No measurements for this year.') + '</p></div>';
+    return;
+  }}
+  if (d.partial && d.through) {{
+    h += '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">' +
+      t('web.yr.partial', 'Year so far, up to {{d}} {{m}}', {{d: d.through.day, m: mname(d.through.month, 'long')}}) + '</div>';
+  }}
+  h += '<div class="metric-grid">';
+  h += metricCardHtml(t('web.mcmp.consumption', 'Consumption'), num(T.consumption_kwh, 0) + '\u202fkWh', '');
+  h += metricCardHtml(t('web.mcmp.cost', 'Cost'), num(T.cost_eur, 2) + '\u202f\u20ac', '');
+  if (T.production_kwh != null) h += metricCardHtml(t('web.mcmp.production', 'Generation'), num(T.production_kwh, 0) + '\u202fkWh', '');
+  if (T.autarky_pct != null) h += metricCardHtml(t('web.mcmp.autarky', 'Self-sufficiency'), num(T.autarky_pct, 1) + '\u202f%', '');
+  if (T.co2_kg != null) h += metricCardHtml(t('web.mcmp.co2', 'CO\u2082'), num(T.co2_kg, 0) + '\u202fkg', '');
+  if (d.peak_day) {{
+    const pd = new Date(d.peak_day.date + 'T12:00:00');
+    h += metricCardHtml(t('web.yr.peak_day', 'Highest day'), num(d.peak_day.kwh, 1) + '\u202fkWh',
+      new Intl.DateTimeFormat(lang, {{day: 'numeric', month: 'short'}}).format(pd));
+  }}
+  if (d.peak_hour) {{
+    const ph = new Date(d.peak_hour.date + 'T12:00:00');
+    h += metricCardHtml(t('web.yr.peak_hour', 'Highest hour'), num(d.peak_hour.kwh, 2) + '\u202fkWh',
+      new Intl.DateTimeFormat(lang, {{day: 'numeric', month: 'short'}}).format(ph) + ', ' + d.peak_hour.hour + ':00');
+  }}
+  h += '</div>';
+  // Months with a bar for the consumption.
+  const mx = Math.max.apply(null, (d.months || []).map(function(m) {{ return m.consumption_kwh || 0; }}).concat([0.0001]));
+  h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.yr.months', 'Month by month') + '</div>' +
+    '<table class="data-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
+  (d.months || []).forEach(function(m) {{
+    const v = m.consumption_kwh;
+    const w = v == null ? 0 : Math.max(2, Math.round(v / mx * 100));
+    h += '<tr><td style="width:16%;padding:5px 4px">' + esc(mname(m.month, 'short')) + '</td>' +
+      '<td style="padding:5px 4px"><div style="height:8px;border-radius:4px;background:var(--accent,#3b82f6);width:' + w + '%"></div></td>' +
+      '<td style="width:26%;text-align:right;padding:5px 4px;white-space:nowrap">' + (v == null ? '\u2013' : num(v, 0) + '\u202fkWh') + '</td>' +
+      '<td style="width:22%;text-align:right;padding:5px 4px;white-space:nowrap">' + (m.cost_eur == null ? '\u2013' : num(m.cost_eur, 2) + '\u202f\u20ac') + '</td></tr>';
+  }});
+  h += '</tbody></table>';
+  if (d.top && d.top.length) {{
+    h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.yr.top', 'Biggest consumers') + '</div>' +
+      '<table class="data-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
+    d.top.forEach(function(x) {{
+      h += '<tr><td style="padding:5px 4px;word-break:break-word">' + esc(x.name) + '</td>' +
+        '<td style="width:30%;text-align:right;padding:5px 4px;white-space:nowrap">' + num(x.kwh, 0) + '\u202fkWh</td>' +
+        '<td style="width:20%;text-align:right;padding:5px 4px;white-space:nowrap">' + (x.share_pct == null ? '\u2013' : num(x.share_pct, 1) + '\u202f%') + '</td></tr>';
+    }});
+    h += '</tbody></table>';
+  }}
+  h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.yr.vs_prev', 'Against {{y}}', {{y: d.year - 1}}) + '</div>';
+  if (d.compare && d.compare.rows.length) {{
+    const lab = {{consumption_kwh: t('web.mcmp.consumption', 'Consumption'), production_kwh: t('web.mcmp.production', 'Generation'),
+      cost_eur: t('web.mcmp.cost', 'Cost'), autarky_pct: t('web.mcmp.autarky', 'Self-sufficiency'), co2_kg: t('web.mcmp.co2', 'CO\u2082')}};
+    const unit = {{consumption_kwh: ['kWh', 0], production_kwh: ['kWh', 0], cost_eur: ['\u20ac', 2], autarky_pct: ['%', 1], co2_kg: ['kg', 0]}};
+    function val(v, m) {{ return v == null ? '\u2013' : num(v, unit[m][1]) + '\u202f' + unit[m][0]; }}
+    h += '<table class="data-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
+    d.compare.rows.forEach(function(r) {{
+      let dl = '<span style="color:var(--muted)">\u2013</span>';
+      if (r.delta != null) {{
+        const good = r.delta === 0 ? null : ((r.delta < 0) === !!r.lower_is_better);
+        const col = good === null ? 'var(--muted)' : good ? '#16a34a' : '#dc2626';
+        dl = '<span style="color:' + col + ';font-weight:700;white-space:nowrap">' + (r.delta > 0 ? '\u25b2 +' : r.delta < 0 ? '\u25bc ' : '\u25b6 ') +
+          num(r.delta, 1) + '\u202f' + (r.delta_unit === 'pp' ? t('web.mcmp.pp', 'pp') : '%') + '</span>';
+      }}
+      h += '<tr><td style="padding:5px 4px;word-break:break-word">' + esc(lab[r.metric]) + '</td>' +
+        '<td style="text-align:right;font-weight:700;padding:5px 4px;white-space:nowrap">' + val(r.current, r.metric) + '</td>' +
+        '<td style="text-align:right;padding:5px 4px;white-space:nowrap">' + val(r.previous, r.metric) + '</td>' +
+        '<td style="text-align:right;padding:5px 4px">' + dl + '</td></tr>';
+    }});
+    h += '</tbody></table>';
+  }} else {{
+    h += '<p class="info-msg">' + t('web.yr.no_prev', 'No data for {{y}} to compare with.', {{y: d.year - 1}}) + '</p>';
+  }}
+  h += '<p style="font-size:12px;margin:10px 0 0"><a href="#" onclick="return _yrToMonth()">' +
+    t('web.yr.month_link', 'Compare this month with earlier months') + '</a></p></div>';
+  box.innerHTML = h;
+}}
+
 function renderCosts(data, el) {{
   if (!data || !data.devices || data.devices.length === 0) {{
     el.innerHTML = '<p class="info-msg">' + t('web.dash.no_cost_data', 'No cost data available.') + '</p>';
@@ -6778,7 +6886,7 @@ function renderCosts(data, el) {{
       metricCardHtml(t('web.costs.year', 'Year'), fmt(s.year_eur,2,'\u20ac'), fmt(s.year_kwh,3,'kWh')) +
       '</div></div>';
   }}
-  html += '<div id="mcmp-card"></div>';
+  html += '<div id="mcmp-card"></div><div id="yr-card"></div>';
   // \u2500\u2500 Energy balance (grid import / feed-in / self-consumption / tenant) \u2500\u2500
   if (data.balance_present && data.balance) {{
     var bcols = ['today','week','month','year'];
@@ -15878,6 +15986,21 @@ class _Handler(BaseHTTPRequestHandler):
             if path_only.startswith("/api/month_compare"):
                 try:
                     payload = self.dashboard.on_action("month_compare", {})
+                except Exception as e:
+                    payload = {"ok": False, "error": str(e)}
+                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if path_only.startswith("/api/year_review"):
+                try:
+                    _yq = parse_qs(urlparse(self.path).query).get("year", [""])[0]
+                    payload = self.dashboard.on_action("year_review", {"year": _yq})
                 except Exception as e:
                     payload = {"ok": False, "error": str(e)}
                 body = json.dumps(payload, ensure_ascii=False).encode("utf-8")

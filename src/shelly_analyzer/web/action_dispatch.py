@@ -4441,7 +4441,7 @@ class ActionDispatcher:
                 return {"ok": False, "error": str(e)}
 
         # --- Month so far against previous month and same month last year ---
-        if action == "month_compare":
+        if action in ("month_compare", "year_review"):
             try:
                 from shelly_analyzer.services.month_compare import compute_month_compare
                 _tzm = ZoneInfo("Europe/Berlin")
@@ -4467,6 +4467,15 @@ class ActionDispatcher:
                         avg = _fallback_g
                     return ({int(h): float(v) for h, v in zip(df["hour_ts"], ci.fillna(avg))}, avg)
 
+                if action == "year_review":
+                    from shelly_analyzer.services.year_review import cached_year_review
+                    try:
+                        _yr = int(params.get("year") or 0) or None
+                    except (TypeError, ValueError):
+                        _yr = None
+                    return cached_year_review(self.storage.db, self.cfg, _nowm, _yr,
+                                              unit_price=_um, feed_in=_fim,
+                                              intensity_for=_imap_m)
                 return compute_month_compare(self.storage.db, self.cfg, _nowm,
                                              unit_price=_um, feed_in=_fim,
                                              intensity_for=_imap_m)
