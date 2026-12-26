@@ -10584,7 +10584,7 @@ function renderBaseload(d, box) {{
   if (ms.length) {{
     const mx = Math.max.apply(null, ms.map(function(m) {{ return m.watts; }}).concat([0.0001]));
     h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.bl.months', 'Course by month') + '</div>' +
-      '<table class="data-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
+      '<table class="data-table fit-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
     ms.forEach(function(m) {{
       const w = Math.max(2, Math.round(m.watts / mx * 100));
       const mn = new Intl.DateTimeFormat(lang, {{month: 'short', year: '2-digit'}}).format(new Date(m.month + '-15T12:00:00'));
@@ -10596,7 +10596,7 @@ function renderBaseload(d, box) {{
   }}
   h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.bl.devices', 'Constant night consumers (over 5 W)') + '</div>';
   if (d.devices && d.devices.length) {{
-    h += '<table class="data-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
+    h += '<table class="data-table fit-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
     d.devices.forEach(function(x) {{
       h += '<tr><td style="padding:5px 4px;word-break:break-word">' + esc(x.name) + '</td>' +
         '<td style="width:22%;text-align:right;padding:5px 4px;white-space:nowrap">' + num(x.watts, 0) + '\u202fW</td>' +
