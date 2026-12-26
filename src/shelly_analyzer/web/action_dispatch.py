@@ -4441,7 +4441,7 @@ class ActionDispatcher:
                 return {"ok": False, "error": str(e)}
 
         # --- Month so far against previous month and same month last year ---
-        if action in ("month_compare", "year_review", "baseload"):
+        if action in ("month_compare", "year_review", "baseload", "year_export"):
             try:
                 from shelly_analyzer.services.month_compare import compute_month_compare
                 _tzm = ZoneInfo("Europe/Berlin")
@@ -4470,6 +4470,24 @@ class ActionDispatcher:
                 if action == "baseload":
                     from shelly_analyzer.services.baseload import cached_baseload
                     return cached_baseload(self.storage.db, self.cfg, _nowm, unit_price=_um)
+                if action == "year_export":
+                    from shelly_analyzer.services import year_export as _yx
+                    try:
+                        _yv = int(params.get("year") or 0) or _nowm.year
+                    except (TypeError, ValueError):
+                        _yv = _nowm.year
+                    if _yv > _nowm.year or _yv < _nowm.year - 3:
+                        return {"ok": False, "error": "year out of range"}
+                    _tab = _yx.build_table(self.storage.db, self.cfg, _nowm, _yv,
+                                           unit_price=_um, feed_in=_fim)
+                    if not _tab["has_data"]:
+                        return {"ok": False, "error": "no data"}
+                    _tt = lambda k: self.t(k)
+                    if str(params.get("fmt", "")).lower() == "xlsx":
+                        return {"ok": True, "data": {"bytes": _yx.build_xlsx(_tab, _tt),
+                                "filename": f"energy-{_yv}.xlsx", "xlsx": True}}
+                    return {"ok": True, "data": {"csv": _yx.build_csv(_tab, self.lang, _tt),
+                            "filename": f"energy-{_yv}.csv"}}
                 if action == "year_review":
                     from shelly_analyzer.services.year_review import cached_year_review
                     try:

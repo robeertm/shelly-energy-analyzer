@@ -140,6 +140,28 @@ def api_baseload():
     return _action_endpoint("baseload")
 
 
+@bp.route("/api/year_export")
+def api_year_export():
+    """Download the year's consumption and cost per month and meter (CSV or XLSX)."""
+    from flask import Response
+    state = _get_state()
+    try:
+        res = state.on_action("year_export", _get_qs_params()) if state.on_action else None
+    except Exception as e:
+        res = {"ok": False, "error": str(e)}
+    if not (isinstance(res, dict) and res.get("ok")):
+        err = (res or {}).get("error", "not available") if isinstance(res, dict) else "not available"
+        return jsonify({"ok": False, "error": err}), 400
+    d = res["data"]
+    if d.get("xlsx"):
+        body, mime = d["bytes"], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    else:
+        body, mime = d["csv"].encode("utf-8"), "text/csv"
+    return Response(body, mimetype=mime,
+                    headers={"Content-Disposition": f'attachment; filename="{d["filename"]}"',
+                             "Cache-Control": "no-store"})
+
+
 @bp.route("/api/anomalies")
 def api_anomalies():
     return _action_endpoint("anomalies")
