@@ -68,11 +68,11 @@ select{max-width:100%;min-width:0}
 padding-top:12px;border-top:1px solid var(--border)}
 .hint{font-size:.75rem;color:var(--muted);margin-top:2px}
 .hint,.section p,.card>p{max-width:62ch}
-.field{min-width:0}.field>select{width:100%}
+.field{min-width:0}.field>select{width:100%;box-sizing:border-box}.dev-actions>*{min-height:44px;box-sizing:border-box}
 .section-actions{flex-wrap:wrap}
 .dev-actions{align-items:stretch}
 button{text-wrap:balance}
-@media(max-width:520px){.field>select{font-size:.8rem}}
+@media(max-width:520px){.field>select{font-size:.72rem}}
 .urdb-block{margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
 .urdb-block h3{margin:0 0 4px;font-size:.92rem;font-weight:600;color:var(--fg)}
 .urdb-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -2381,10 +2381,8 @@ function renderBaseFeeSplit() {
     <div class="grid2">
       <div class="field"><label>${T("settings.base_fee_split.mode","Mode")}</label>
         <select id="bfs-mode" onchange="_bfsToggleMode()">
-          <option value="off" ${mode==="off"?"selected":""}>${T("settings.base_fee_split.mode_off","Off — full base fee per invoice (legacy)")}</option>
-          <option value="manual" ${mode==="manual"?"selected":""}>${T("settings.base_fee_split.mode_manual","Manual — fixed percentage per device")}</option>
-          <option value="by_kwh" ${mode==="by_kwh"?"selected":""}>${T("settings.base_fee_split.mode_by_kwh","By kWh — pro-rated by each device's consumption in the invoice period")}</option>
-        </select></div>
+          ${["off","manual","by_kwh"].map(k => { const full = ({off:T("settings.base_fee_split.mode_off","Off — full base fee per invoice (legacy)"),manual:T("settings.base_fee_split.mode_manual","Manual — fixed percentage per device"),by_kwh:T("settings.base_fee_split.mode_by_kwh","By kWh — pro-rated by each device's consumption in the invoice period")})[k]; return `<option value="${k}" title="${full.replace(/"/g,"&quot;")}" data-full="${full.replace(/"/g,"&quot;")}" ${mode===k?"selected":""}>${full.split(/\s[—-]\s/)[0]}</option>`; }).join("")}
+        </select><div class="hint" id="bfs-explain">${(()=>{const f=({off:T("settings.base_fee_split.mode_off",""),manual:T("settings.base_fee_split.mode_manual",""),by_kwh:T("settings.base_fee_split.mode_by_kwh","")})[mode]||"";const i=f.search(/\s[—-]\s/);return i>=0?f.slice(i).replace(/^\s[—-]\s/,""):"";})()}</div></div>
     </div>
     <div id="bfs-manual" style="margin-top:10px;${mode==="manual"?"":"display:none"}">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
@@ -2417,6 +2415,8 @@ function renderBaseFeeSplit() {
 
 function _bfsToggleMode() {
   const m = (document.getElementById("bfs-mode") || {}).value || "off";
+  const ex = document.getElementById("bfs-explain"), so = document.getElementById("bfs-mode");
+  if (ex && so && so.selectedOptions[0]) { const f = so.selectedOptions[0].getAttribute("data-full") || ""; const i = f.search(/\s[—-]\s/); ex.textContent = i >= 0 ? f.slice(i).replace(/^\s[—-]\s/, "") : ""; }
   const man = document.getElementById("bfs-manual");
   const bk  = document.getElementById("bfs-by_kwh");
   if (man) man.style.display = (m === "manual") ? "" : "none";
