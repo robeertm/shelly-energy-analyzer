@@ -135,6 +135,11 @@ def api_year_review():
     return _action_endpoint("year_review")
 
 
+@bp.route("/api/baseload")
+def api_baseload():
+    return _action_endpoint("baseload")
+
+
 @bp.route("/api/anomalies")
 def api_anomalies():
     return _action_endpoint("anomalies")

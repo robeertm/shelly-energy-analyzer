@@ -2701,6 +2701,7 @@ _HTML_TEMPLATE = """<!doctype html>
 
     <!-- Standby -->
     <div id="pane-standby" class="pane">
+      <div id="bl-card"></div>
       <div id="standby-cards"></div>
       <div id="standby-table-wrap"></div>
     </div>
@@ -10544,6 +10545,68 @@ async function loadStandby() {{
   }} catch(e) {{
     _tabFail(cont, e, quiet);
   }}
+  loadBaseload();
+}}
+
+/* ── Base-load finder: night minimum, monthly course, constant night consumers ── */
+async function loadBaseload() {{
+  const box = document.getElementById('bl-card');
+  if (!box) return;
+  try {{
+    const r = await fetch(seaUrl('/api/baseload'));
+    if (!r.ok) throw new Error(r.status);
+    renderBaseload(await r.json(), box);
+  }} catch(e) {{
+    box.innerHTML = '';
+  }}
+}}
+
+function renderBaseload(d, box) {{
+  if (!d || !d.ok) {{ box.innerHTML = ''; return; }}
+  const lang = document.documentElement.lang || 'de';
+  function num(v, dig) {{
+    return Number(v).toLocaleString(lang, {{minimumFractionDigits: dig, maximumFractionDigits: dig}});
+  }}
+  let h = '<div class="card" style="margin-bottom:10px"><div class="card-title">' + t('web.bl.title', 'Base load at night') + '</div>';
+  if (!d.has_data) {{
+    box.innerHTML = h + '<p class="info-msg">' + t('web.bl.nodata', 'Not enough nights measured yet (at least 3 nights between 2 and 5 a.m.).') + '</p></div>';
+    return;
+  }}
+  h += '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">' + t('web.bl.hint', 'Typical power between 2 and 5 a.m. over the last 30 days: what keeps running while everyone sleeps.') + '</div>';
+  h += '<div class="metric-grid">';
+  let chg = '';
+  if (d.change_pct != null) chg = (d.change_pct > 0 ? '\u25b2 +' : d.change_pct < 0 ? '\u25bc ' : '\u25b6 ') + num(d.change_pct, 1) + '\u202f% ' + t('web.bl.vs_prev', 'against last month');
+  h += metricCardHtml(t('web.bl.current', 'Base load'), num(d.current_w, 0) + '\u202fW', chg);
+  h += metricCardHtml(t('web.bl.annual', 'Per year at this level'), num(d.annual_kwh, 0) + '\u202fkWh',
+    d.annual_cost_eur != null ? num(d.annual_cost_eur, 0) + '\u202f\u20ac' : '');
+  h += '</div>';
+  const ms = d.months || [];
+  if (ms.length) {{
+    const mx = Math.max.apply(null, ms.map(function(m) {{ return m.watts; }}).concat([0.0001]));
+    h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.bl.months', 'Course by month') + '</div>' +
+      '<table class="data-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
+    ms.forEach(function(m) {{
+      const w = Math.max(2, Math.round(m.watts / mx * 100));
+      const mn = new Intl.DateTimeFormat(lang, {{month: 'short', year: '2-digit'}}).format(new Date(m.month + '-15T12:00:00'));
+      h += '<tr><td style="width:24%;padding:5px 4px">' + esc(mn) + '</td>' +
+        '<td style="padding:5px 4px"><div style="height:8px;border-radius:4px;background:var(--accent,#3b82f6);width:' + w + '%"></div></td>' +
+        '<td style="width:22%;text-align:right;padding:5px 4px;white-space:nowrap">' + num(m.watts, 0) + '\u202fW</td></tr>';
+    }});
+    h += '</tbody></table>';
+  }}
+  h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.bl.devices', 'Constant night consumers (over 5 W)') + '</div>';
+  if (d.devices && d.devices.length) {{
+    h += '<table class="data-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
+    d.devices.forEach(function(x) {{
+      h += '<tr><td style="padding:5px 4px;word-break:break-word">' + esc(x.name) + '</td>' +
+        '<td style="width:22%;text-align:right;padding:5px 4px;white-space:nowrap">' + num(x.watts, 0) + '\u202fW</td>' +
+        '<td style="width:26%;text-align:right;padding:5px 4px;white-space:nowrap">' + num(x.annual_kwh, 0) + '\u202fkWh</td></tr>';
+    }});
+    h += '</tbody></table>';
+  }} else {{
+    h += '<p class="info-msg">' + t('web.bl.no_devices', 'No single device stays above 5 W at night.') + '</p>';
+  }}
+  box.innerHTML = h + '</div>';
 }}
 function renderStandby(d) {{
   const wrap = document.getElementById('standby-table-wrap');
@@ -16110,6 +16173,20 @@ class _Handler(BaseHTTPRequestHandler):
                     _fqs = parse_qs(_fp.query or "")
                     _fparams = {k: (v[0] if isinstance(v, list) and v else v) for k, v in _fqs.items()}
                     payload = self.dashboard.on_action("forecast", _fparams)
+                except Exception as e:
+                    payload = {"ok": False, "error": str(e)}
+                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if path_only.startswith("/api/baseload"):
+                try:
+                    payload = self.dashboard.on_action("baseload", {})
                 except Exception as e:
                     payload = {"ok": False, "error": str(e)}
                 body = json.dumps(payload, ensure_ascii=False).encode("utf-8")

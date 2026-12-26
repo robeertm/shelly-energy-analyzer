@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Standby tab: base-load finder.** A card at the top shows the typical night base load (median of the hourly average power between 02:00 and 05:00 local time over the last 30 days), the change against the previous month, the yearly energy and cost at that level, the course over the last twelve months and the devices that keep drawing more than 5 W at night. Nights with a missing hour are skipped, never counted as zero; the house figure uses the same consumers as the Costs tab. Reads stored hourly aggregates only. New endpoint `/api/baseload`, cached for ten minutes. All nine languages.
+
 ## 17.17.0
 
 ### Added
