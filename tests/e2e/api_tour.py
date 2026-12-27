@@ -30,7 +30,7 @@ from common import Server, make_tmp, rm_tree, server_tracebacks  # noqa: E402
 from installations import INSTALLATIONS, materialize  # noqa: E402
 
 SKIP_RULE = re.compile(r"delete|clear|reset|/set\b|_set|remove|/files/|/static/|/logs|/job\b")
-EXPECT_TEXT = ("/metrics", "/widget.js", "/w", "/widget-manifest.json", "/widget-icon.svg", "/api/widget")
+EXPECT_TEXT = ("/metrics", "/widget.js", "/w", "/widget-manifest.json", "/widget-icon.svg", "/api/widget", "/api/year_export")
 DST_DAYS = ("2026-10-25", "2026-03-29")
 EXC_LOOK = re.compile(r"(Error|Exception)\b|object has no attribute|not subscriptable|unsupported operand|"
                       r"invalid literal|KeyError|IndexError|referenced before assignment|is not defined")
