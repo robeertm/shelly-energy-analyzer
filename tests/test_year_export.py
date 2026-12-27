@@ -28,9 +28,9 @@ def test_csv_de_semicolon_comma_bom_umlaut():
     assert s.startswith("\ufeff")
     lines = s.strip().split("\r\n")
     assert lines[0].count(";") == 5
-    assert "Küche;10,000;3,000" in lines[1].replace("2025-01;", "")
+    assert "Küche;10,000;3,00;" in lines[1].replace("2025-01;", "")
     assert "'=SUM(A1)" in s
-    assert "12,000;3,600" in s
+    assert "12,000;3,60;" in s
 
 
 def test_csv_en_comma():
@@ -44,6 +44,15 @@ def test_xlsx_roundtrip_numbers():
     ws = wb.active
     assert ws["B2"].value == "Küche" and ws["C2"].value == 10.0
     assert ws["A1"].value == "Monat"
+    for row in ws.iter_rows():
+        for c in row:
+            assert c.data_type != "f", c.coordinate
+    assert any(c.value == "=SUM(A1)" and c.data_type == "s" for row in ws.iter_rows() for c in row)
+
+
+def test_csv_cost_two_decimals():
+    s = yx.build_csv(TABLE, "en", lambda k: i18n._I18N["en"][k])
+    assert ",3.00," in s and ",3.000," not in s.split("\r\n")[1][-12:]
 
 
 def test_all_languages_have_all_keys():
