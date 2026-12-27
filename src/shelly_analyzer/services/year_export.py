@@ -106,11 +106,11 @@ def build_csv(table: Dict[str, Any], lang: str, t: Callable[[str], str]) -> str:
     lines = []
     for row in _cells(table, t):
         out = []
-        for c in row:
+        for i, c in enumerate(row):
             if c is None:
                 out.append("")
             elif isinstance(c, float):
-                s = f"{c:.3f}"
+                s = f"{c:.2f}" if i == 3 else f"{c:.3f}"
                 out.append(s.replace(".", ",") if comma else s)
             else:
                 out.append(_cell(c, sep))
@@ -130,6 +130,10 @@ def build_xlsx(table: Dict[str, Any], t: Callable[[str], str]) -> bytes:
         ws.append(row)
     for c in ws[1]:
         c.font = Font(bold=True)
+    for r in ws.iter_rows(min_row=1):
+        for c in r:                 # names are text, never a formula
+            if isinstance(c.value, str):
+                c.data_type = "s"
     for r in ws.iter_rows(min_row=2):
         r[2].number_format = "#,##0.000"
         r[3].number_format = "#,##0.00"
