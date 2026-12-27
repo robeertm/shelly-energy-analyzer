@@ -135,7 +135,8 @@ main a[style*=padding],a.primary{min-height:44px !important;display:inline-flex 
 label:has(>input[type=checkbox]):not(.field),label:has(>input[type=radio]):not(.field){display:inline-flex;align-items:center;gap:8px}
 .dev-eye{min-width:44px;justify-content:center}
 .section-actions>.dev-actions{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
-.dev-actions>*{justify-content:center;text-align:center}
+.dev-actions{align-items:stretch !important}
+.dev-actions>*{justify-content:center;text-align:center;align-self:stretch;box-sizing:border-box}
 .dev-actions #probe-ip{grid-column:1/-1;width:100% !important;order:-2}
 .dev-actions .dev-add{order:-1}
 .iw-actions{display:grid !important;grid-template-columns:1fr}

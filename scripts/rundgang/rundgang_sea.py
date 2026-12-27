@@ -38,7 +38,7 @@ with Server(tmp) as srv, sync_playwright() as pw:
                 except Exception as e:
                     print("pane fail", p, str(e)[:80]); continue
                 lat.append({"zelle": zelle["name"], "pane": p, "ms": int((time.time() - t0) * 1000)})
-                rg.ruhig(s, max_s=8); time.sleep(1.5)
+                rg.ruhig(s, max_s=15 if p == 'live' else 8); time.sleep(4 if p == 'live' else 1.5)
                 rg.foto(s, "pane-" + p, zelle); rg.layout(s, zelle, "pane-" + p)
             for page in ("control", "settings", "setup", "plots"):
                 rg.gehe_zu(s, srv.url + "/" + page); rg.ruhig(s, max_s=10); time.sleep(1.5)
@@ -46,7 +46,13 @@ with Server(tmp) as srv, sync_playwright() as pw:
             if zelle["farbe"] == "hell":
                 for lang in ("de",):
                     srv.set_language(lang)
-                    rg.gehe_zu(s, srv.url + "/"); s.reload(); rg.ruhig(s); time.sleep(4)
+                    s.evaluate("() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} }")
+                    rg.gehe_zu(s, srv.url + "/"); s.reload(); rg.ruhig(s, max_s=12); time.sleep(5)
+                    try:
+                        txt = s.evaluate("() => document.documentElement.lang + '\\n' + document.body.innerText.slice(0, 2500)")
+                        open(os.path.join(os.environ.get("RUNDGANG_OUT", "."), "start-de-text-%d.txt" % zelle["breite"]), "w").write(txt)
+                    except Exception as e:
+                        print("text dump fail", str(e)[:80])
                     rg.foto(s, "start-" + lang, zelle, sprache=lang); rg.layout(s, zelle, "start-" + lang)
                     rg.gehe_zu(s, srv.url + "/settings"); rg.ruhig(s, max_s=10); time.sleep(1.5)
                     rg.foto(s, "settings-" + lang, zelle, sprache=lang); rg.layout(s, zelle, "settings-" + lang)

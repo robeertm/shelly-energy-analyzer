@@ -3198,6 +3198,10 @@ function switchPaneFromDrawer(name, el) {{
   const btn = document.querySelector('.nav-btn[onclick*="\\'' + name + '\\'"]');
   switchPane(name, btn || null);
 }}
+// Bind short words (1-3 chars, e.g. "vs.") to the following word in a translated sentence; leaves markup untouched.
+function _nbShort(s) {
+  return String(s).replace(/(^| )([^\s<>]{1,3}) (?=[^<\s])/g, '$1$2\u00a0');
+}
 // Glue a 1-3 character first or last word to its neighbour so no line ends up with a lone fragment ("kWh", "vs.", "PM").
 (function() {{
   var SEL = '.pane .metric-label, .pane .metric-sub, .pane th, .pane .nilm-stat-lbl, .pane button, .pane div, .pane span';
@@ -11322,7 +11326,7 @@ _loadLsSettings();
       const borderColor = idx === 0 ? '#ff9800' : 'var(--border)';
       const borderWidth = idx === 0 ? '2px' : '1px';
       const vsFixedText = saveCtKwh > 0
-        ? t('web.sched.save_vs_fixed','Save {v} vs. fixed price', {{v: '<b style="color:#4caf50">' + saveCtKwh.nf(1) + '\u202fct/kWh</b>'}})
+        ? _nbShort(t('web.sched.save_vs_fixed','Save {v} vs. fixed price', {{v: '<b style="color:#4caf50">' + saveCtKwh.nf(1) + '\u202fct/kWh</b>'}}))
         : (saveCtKwh < 0 ? t('web.sched.more_than_fixed','{v} more than fixed price', {{v: '<b style="color:#e53935">' + Math.abs(saveCtKwh).nf(1) + '\u202fct/kWh</b>'}}) : t('web.sched.same_as_fixed','Same price as fixed tariff'));
 
       html += '<div class="card" style="margin-bottom:8px;border:' + borderWidth + ' solid ' + borderColor + ';padding:12px">' +
@@ -11338,9 +11342,9 @@ _loadLsSettings();
         '</div>' +
         '</div>' +
         '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--border);font-size:11px;color:var(--muted)">' +
-          t('web.sched.example','💡 At 2 kWh usage (e.g. washing machine): {saving} vs. fixed price · {total} total', {{
+          _nbShort(t('web.sched.example','💡 At 2 kWh usage (e.g. washing machine): {saving} vs. fixed price · {total} total', {{
             saving: '<b style="color:' + saveColor + '">' + (saveCtKwh >= 0 ? '-' : '+') + Math.abs(saveCtKwh * 2).nf(0) + '\u202fct</b>',
-            total: '<b>' + (b.avg_price_ct * 2).nf(0) + '\u202fct</b>'}}) +
+            total: '<b>' + (b.avg_price_ct * 2).nf(0) + '\u202fct</b>'}})) +
         '</div>' +
         '</div>';
     }});
