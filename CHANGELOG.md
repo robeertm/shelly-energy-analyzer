@@ -1,5 +1,11 @@
 # Changelog
 
+## 17.19.0
+
+### Added
+
+- **Costs tab: take the year with you.** The year review card has two buttons, "Download CSV" and "Download Excel", for the chosen year: consumption (kWh) and cost per month and meter, a whole-house row per month taken from the same figures as the card, and a year total per meter. The app stores interval energy, not the meter's own counter, so the start and end columns are running sums since 1 January, not meter readings. A month or meter without measurements is left out, never filled with zero. Spreadsheet-safe (names cannot run as formulas); CSV with byte-order mark, semicolon and decimal comma in the Latin-script languages other than English and in Russian. New endpoint `/api/year_export?year=&fmt=csv|xlsx`. All nine languages.
+
 ## 17.18.0
 
 ### Added
@@ -2692,9 +2698,6 @@ latency: a healthy device's sample still lands inside the same tick.
   is now detected and skipped silently. Finally, an "all sources failed" result
   is cached like a successful one, so a periodically-refreshing UI no longer
   re-hits every upstream API — and re-spams the log — on each poll.
-### Added
-- **Costs tab: take the year with you.** The year review card has two buttons, "Download CSV" and "Download Excel", for the chosen year: consumption (kWh) and cost per month and meter, a whole-house row per month taken from the same figures as the card, and a year total per meter. The app stores interval energy, not the meter's own counter, so the start and end columns are running sums since 1 January, not meter readings. A month or meter without measurements is left out, never filled with zero. Spreadsheet-safe (names cannot run as formulas); CSV with byte-order mark, semicolon and decimal comma in the Latin-script languages other than English and in Russian. New endpoint `/api/year_export?year=&fmt=csv|xlsx`. All nine languages.
-
 
 ## 16.69.1
 ### Fixed
