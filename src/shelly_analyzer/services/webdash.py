@@ -694,13 +694,13 @@ _SCRIPTABLE_WIDGET_JS = r"""
 // widget will fall back to the configured FQDN on TLS failure.
 //
 // Setup: when adding the widget, tap "Parameter" and enter the address,
-// e.g. "192.168.1.50:8765". For a specific profile: "host:8765#spotprice"
+// e.g. "192.0.2.50:8765". For a specific profile: "host:8765#spotprice"
 
 const PROFILE = "";
 // Comma-separated list of host fallbacks, baked in server-side. First entry
 // is the preferred FQDN (valid-cert host), later entries are IP fallbacks
 // for LAN-only users whose server has no public DNS name.
-const SERVER_HOSTS = "192.168.1.50:8765";
+const SERVER_HOSTS = "192.0.2.50:8765";
 const RAW_PARAM = args.widgetParameter || SERVER_HOSTS.split(",")[0];
 const parts = RAW_PARAM.split("#");
 const USER_HOST = parts[0].trim();
@@ -17173,7 +17173,7 @@ class LiveWebDashboard:
         if self.widget_domain:
             default_addr = f"{self.widget_domain}:{self.port}"
             script = script.replace(
-                '192.168.1.50:8765',
+                '192.0.2.50:8765',
                 default_addr,
             )
         if profile_id:

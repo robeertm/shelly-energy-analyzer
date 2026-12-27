@@ -456,7 +456,7 @@ class AppState:
     def get_widget_script(self, profile_id: str = "") -> str:
         """Return the iOS Scriptable widget script with server-specific hosts baked in.
 
-        The script body has ``const SERVER_HOSTS = "192.168.1.50:8765"`` as
+        The script body has ``const SERVER_HOSTS = "192.0.2.50:8765"`` as
         a placeholder. We replace it with a comma-separated list of hosts
         the widget should try in order. Scriptable enforces strict TLS, so
         only hosts whose name matches the server cert will succeed — which
@@ -485,13 +485,13 @@ class AppState:
         if hosts:
             joined = ",".join(hosts)
             script = script.replace(
-                'const SERVER_HOSTS = "192.168.1.50:8765";',
+                'const SERVER_HOSTS = "192.0.2.50:8765";',
                 f'const SERVER_HOSTS = "{joined}";',
             )
             # Keep the legacy substitution point in sync so the inline
             # example comment in the script still points at the real host
             # users should enter.
-            script = script.replace("192.168.1.50:8765", hosts[0])
+            script = script.replace("192.0.2.50:8765", hosts[0])
         if profile_id:
             script = script.replace(
                 'const PROFILE = "";',

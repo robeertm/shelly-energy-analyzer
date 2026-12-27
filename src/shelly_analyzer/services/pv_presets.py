@@ -81,7 +81,7 @@ PRESETS: List[Dict[str, Any]] = [
         # Fronius Solar API: P_Akku is + = discharging, − = charging.
         "battery_power_sign": "discharge_positive",
         "grid_power_sign": "import_positive",
-        "http": {"http_kind": "fronius_solar_api", "http_base_url_hint": "http://192.168.1.50"},
+        "http": {"http_kind": "fronius_solar_api", "http_base_url_hint": "http://192.0.2.50"},
         "modbus": {"port": 502, "unit_id": 1, "register_map": "sunspec"},
         "ha": {
             "pv_power_entity": "sensor.solarnet_power_photovoltaics",

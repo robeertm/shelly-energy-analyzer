@@ -772,7 +772,7 @@ class PvSourceConfig:
     # http_kind selects the API dialect. "fronius_solar_api" reads the local
     # Fronius Solar API (http://<ip>/solar_api/v1/…); no key needed.
     http_kind: str = "fronius_solar_api"
-    http_base_url: str = ""                 # e.g. "http://192.168.1.50"
+    http_base_url: str = ""                 # e.g. "http://192.0.2.50"
     http_api_key: str = ""                  # cloud APIs only
     http_site_id: str = ""                  # cloud APIs only (site/plant id)
 

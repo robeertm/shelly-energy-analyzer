@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Example addresses in placeholders, hints and the widget script now use the reserved documentation range `192.0.2.50` instead of a private-network address. No behaviour change.
+
 ## 17.19.0
 
 ### Added
