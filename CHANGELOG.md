@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Phone layout follow-ups: short words in scheduler sentences stay with the next word, the billing-mode select shows a short label with the explanation below it, device action buttons in settings have equal height, and long paragraphs wrap at a readable width.
 - **Phone layout pass (WebKit 390):** the Plots header buttons and the raw-data switch reach 44 px tap size, the battery cycle table fits the card without a cut-off column, long select texts (calibration, billing mode) are cut with an ellipsis instead of overflowing, and the CO2 stat labels no longer leave a three-character last line.
 
 ## 17.19.1
