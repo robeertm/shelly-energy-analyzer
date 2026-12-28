@@ -26,15 +26,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # CVE-2026-137940 (Pillow <= 13.0.0, ImageMath divide/modulo crash): no fixed
+      # release exists, and this app never calls ImageMath. Remove the
+      # --ignore-vuln flags as soon as a fixed Pillow is published.
       - name: Dependency audit (resolved snapshot)
         run: |
           pip install pip-audit
-          pip-audit -r requirements-audit.txt --no-deps --disable-pip
+          pip-audit -r requirements-audit.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
       - name: Snapshot matches requirements.txt
         run: |
           python scripts/refresh_audit_lock.py
           git diff --stat requirements-audit.txt
           # a drift only means newer releases exist: audit what a fresh install gets today
-          pip-audit -r requirements-audit.txt --no-deps --disable-pip
+          pip-audit -r requirements-audit.txt --no-deps --disable-pip --ignore-vuln CVE-2026-137940
       - name: Secret scan (whole history)
         run: python scripts/check_secrets.py
