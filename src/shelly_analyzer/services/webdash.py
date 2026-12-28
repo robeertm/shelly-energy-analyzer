@@ -8531,7 +8531,7 @@ function renderCo2(data, el) {{
     // Analytics card
     html += '<div class="card"><div style="font-size:12px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">' + t('web.co2.analytics','CO₂ analysis') + '</div>';
     html += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">';
-    html += '<div class="nilm-stat"><span class="nilm-stat-val" style="color:' + _co2Color(avgI,green,dirty) + '">' + avgI.nf(0) + '</span><span class="nilm-stat-lbl">' + t('web.co2.avg','Average') + '\u202fg/kWh</span></div>';
+    html += '<div class="nilm-stat"><span class="nilm-stat-val" style="color:' + _co2Color(avgI,green,dirty) + '">' + avgI.nf(0) + '</span><span class="nilm-stat-lbl">' + t('web.co2.avg','Average') + ' g/\u2060kWh</span></div>';
     html += '<div class="nilm-stat"><span class="nilm-stat-val" style="color:' + _co2Color(minI,green,dirty) + '">' + minI.nf(0) + '</span><span class="nilm-stat-lbl">' + t('web.co2.min','Minimum') + ' (' + esc(seaFmt.clock(minH.hour)) + ')</span></div>';
     html += '<div class="nilm-stat"><span class="nilm-stat-val" style="color:' + _co2Color(maxI,green,dirty) + '">' + maxI.nf(0) + '</span><span class="nilm-stat-lbl">' + t('web.co2.max','Maximum') + ' (' + esc(seaFmt.clock(maxH.hour)) + ')</span></div>';
     html += '</div>';
