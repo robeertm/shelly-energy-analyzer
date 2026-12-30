@@ -495,6 +495,7 @@ Privacy: nothing is sent to OpenEI unless a URDB rate is set or you click one of
 - Risk classification (high / medium / low) based on annual standby cost
 - 24h load profile per device with standby threshold line
 - Cost comparison bar chart sorted by savings potential
+- **Device sheet**: tap a device in the base-load list for its consumption and cost today, over 7 days and for the year, a month-by-month table, its standby share and the change against the previous year (only where both periods are measured to a comparable extent)
 
 ### 🌡️ Weather Correlation
 - Three weather sources, picked in Settings → Weather: **Open-Meteo** (default) and **MET Norway** need no account and no key — they only use the latitude/longitude; **OpenWeatherMap** needs an API key
