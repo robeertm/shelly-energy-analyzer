@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Device sheet.** Tap a device in the base-load list (Standby tab) to open one page with its consumption today, over the last 7 days and for the year so far, each with its cost at the set tariff and the change against the same stretch of the previous year, a month-by-month table that adds up to the year, and its standby share (hours below 10 W and the energy of exactly those hours). Built from the stored hourly figures the Costs tab uses; a period without measurements shows a dash, never a made-up zero. Links back to the base-load list and the year in review. New endpoint `/api/device_sheet?key=`. All nine languages.
+
 ## 17.19.2
 
 ### Fixed

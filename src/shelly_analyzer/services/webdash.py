@@ -2713,6 +2713,11 @@ _HTML_TEMPLATE = """<!doctype html>
       <div id="standby-table-wrap"></div>
     </div>
 
+    <!-- Device sheet (opened from the base-load list) -->
+    <div id="pane-device" class="pane">
+      <div id="device-sheet"></div>
+    </div>
+
     <!-- Sankey / Energy Flow -->
     <div id="pane-sankey" class="pane">
       <div class="controls-row" id="sankey-periods"></div>
@@ -3324,7 +3329,8 @@ var _TAB_LOADER_NAMES = {{
   co2:'loadCo2', compare:'initCompare', anomalies:'loadAnomalies', forecast:'loadForecast',
   standby:'loadStandby', sankey:'loadSankey', smart_sched:'loadSmartSched', ev_log:'loadEvLog',
   tariff:'loadTariff', battery:'loadBattery', advisor:'loadAdvisor', goals:'loadGoals',
-  tenants:'loadTenants', nilm:'loadNilm', control:'loadControl', calibration:'loadCalibration'
+  tenants:'loadTenants', nilm:'loadNilm', control:'loadControl', calibration:'loadCalibration',
+  device:'loadDeviceSheet'
 }};
 function _tabLoaderFor(name) {{
   var fn = _TAB_LOADER_NAMES[name];
@@ -5324,6 +5330,7 @@ function _runTabRefresh(pane) {{
     if (pane === 'costs')        loadCosts();
     else if (pane === 'solar')   {{ try {{ loadSolar(typeof solarPeriod !== 'undefined' ? solarPeriod : 'month'); }} catch(e) {{}} }}
     else if (pane === 'standby') loadStandby();
+    else if (pane === 'device')  loadDeviceSheet();
     else if (pane === 'sankey')  {{ if (_sankeyPeriod !== 'now') loadSankey(); }}  // "now" runs its own 5-s chain
     else if (pane === 'battery') {{ if (typeof loadBattery === 'function') loadBattery(); }}
     else if (pane === 'goals')   {{ if (typeof loadGoals === 'function') loadGoals(); }}
@@ -10633,7 +10640,7 @@ function renderBaseload(d, box) {{
   if (d.devices && d.devices.length) {{
     h += '<table class="data-table fit-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
     d.devices.forEach(function(x) {{
-      h += '<tr><td style="padding:5px 4px;word-break:break-word">' + esc(x.name) + '</td>' +
+      h += '<tr><td style="padding:5px 4px;word-break:break-word">' + (x.key ? '<a href="#" style="display:inline-block;min-width:44px;min-height:44px;line-height:44px" onclick="openDeviceSheet(' + esc(JSON.stringify(x.key)).replace(/&quot;/g, '&#39;') + ');return false">' + esc(x.name) + '</a>' : esc(x.name)) + '</td>' +
         '<td style="width:22%;text-align:right;padding:5px 4px;white-space:nowrap">' + num(x.watts, 0) + '\u202fW</td>' +
         '<td style="width:26%;text-align:right;padding:5px 4px;white-space:nowrap">' + num(x.annual_kwh, 0) + '\u202fkWh</td></tr>';
     }});
@@ -10641,6 +10648,70 @@ function renderBaseload(d, box) {{
   }} else {{
     h += '<p class="info-msg">' + t('web.bl.no_devices', 'No single device stays above 5 W at night.') + '</p>';
   }}
+  box.innerHTML = h + '</div>';
+}}
+/* ── Device sheet: consumption, cost, standby and previous year of one meter ── */
+function openDeviceSheet(key) {{
+  try {{ localStorage.setItem('sea_device', key); }} catch(e) {{}}
+  switchPane('device', null);
+}}
+async function loadDeviceSheet() {{
+  const box = document.getElementById('device-sheet');
+  if (!box) return;
+  let key = '';
+  try {{ key = localStorage.getItem('sea_device') || ''; }} catch(e) {{}}
+  if (!key) {{ switchPane('standby', null); return; }}
+  try {{
+    const r = await fetch(seaUrl('/api/device_sheet?key=' + encodeURIComponent(key)));
+    if (!r.ok) throw new Error(r.status);
+    renderDeviceSheet(await r.json(), box);
+  }} catch(e) {{
+    box.innerHTML = '<p class="info-msg">' + t('web.ds.unavailable', 'This device sheet is not available.') + '</p>';
+  }}
+}}
+function renderDeviceSheet(d, box) {{
+  const lang = document.documentElement.lang || 'de';
+  function num(v, dig) {{ return Number(v).toLocaleString(lang, {{minimumFractionDigits: dig, maximumFractionDigits: dig}}); }}
+  const back = '<a href="#" class="btn" style="min-height:44px;display:inline-flex;align-items:center;margin-bottom:10px" onclick="switchPane(\\'standby\\', null);return false">\u2190 ' + t('web.ds.back', 'Standby') + '</a>';
+  if (!d || !d.ok) {{ box.innerHTML = back + '<p class="info-msg">' + t('web.ds.unavailable', 'This device sheet is not available.') + '</p>'; return; }}
+  let h = back + '<div class="card" style="margin-bottom:10px"><div class="card-title">' + esc(d.name) + '</div>';
+  if (!d.has_data) {{
+    box.innerHTML = h + '<p class="info-msg">' + t('web.ds.nodata', 'No measurements for this device yet.') + '</p></div>';
+    return;
+  }}
+  const titles = {{day: t('web.ds.day', 'Today'), week: t('web.ds.week', 'Last 7 days'), year: t('web.ds.year', 'Year so far')}};
+  h += '<div class="metric-grid">';
+  (d.periods || []).forEach(function(p) {{
+    if (p.kwh == null) {{ h += metricCardHtml(titles[p.id], '\u2013', ''); return; }}
+    let sub = p.cost != null ? num(p.cost, 2) + '\u202f\u20ac' : '';
+    if (p.delta_pct != null) sub += (sub ? ' \u00b7 ' : '') + (p.delta_pct > 0 ? '\u25b2 +' : p.delta_pct < 0 ? '\u25bc ' : '\u25b6 ') + num(p.delta_pct, 1) + '\u202f% ' + t('web.ds.vs_prev', 'against last year');
+    h += metricCardHtml(titles[p.id], num(p.kwh, 2) + '\u202fkWh', sub);
+  }});
+  const sb = d.standby;
+  if (sb && sb.kwh != null) {{
+    h += metricCardHtml(t('web.ds.standby', 'Standby'), num(sb.kwh, 1) + '\u202fkWh',
+      (sb.share_pct != null ? num(sb.share_pct, 1) + '\u202f% \u00b7 ' : '') + (sb.cost != null ? num(sb.cost, 2) + '\u202f\u20ac \u00b7 ' : '') + num(sb.hours, 0) + '\u202fh');
+  }}
+  h += '</div>';
+  if (sb && sb.kwh != null) h += '<div style="font-size:11px;color:var(--muted);margin-top:6px">' + t('web.ds.standby_hint', 'Standby: hours in which the device stays below 10 W, with the energy of exactly those hours (this year).') + '</div>';
+  const ms = (d.months || []).filter(function(m) {{ return m.kwh != null; }});
+  if (ms.length) {{
+    const mx = Math.max.apply(null, ms.map(function(m) {{ return m.kwh; }}).concat([0.0001]));
+    h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.ds.months', 'By month') + '</div>' +
+      '<table class="data-table fit-table" style="width:100%;table-layout:fixed;font-size:12px"><tbody>';
+    ms.forEach(function(m) {{
+      const w = Math.max(2, Math.round(m.kwh / mx * 100));
+      const mn = new Intl.DateTimeFormat(lang, {{month: 'short'}}).format(new Date(d.year + '-' + String(m.month).padStart(2, '0') + '-15T12:00:00'));
+      h += '<tr><td style="width:18%;padding:5px 4px">' + esc(mn) + '</td>' +
+        '<td style="padding:5px 4px"><div style="height:8px;border-radius:4px;background:var(--accent,#3b82f6);width:' + w + '%"></div></td>' +
+        '<td style="width:24%;text-align:right;padding:5px 4px;white-space:nowrap">' + num(m.kwh, 1) + '\u202fkWh</td>' +
+        '<td style="width:22%;text-align:right;padding:5px 4px;white-space:nowrap">' + (m.cost != null ? num(m.cost, 2) + '\u202f\u20ac' : '') + '</td></tr>';
+    }});
+    h += '</tbody></table>';
+  }}
+  h += '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
+    '<a href="#" class="btn" style="min-height:44px;display:inline-flex;align-items:center" onclick="switchPane(\\'costs\\', null);return false">' + t('web.ds.to_year', 'Year in review') + '</a>' +
+    '<a href="#" class="btn" style="min-height:44px;display:inline-flex;align-items:center" onclick="switchPane(\\'standby\\', null);return false">' + t('web.ds.to_baseload', 'Base-load list') + '</a></div>';
   box.innerHTML = h + '</div>';
 }}
 function renderStandby(d) {{
@@ -16239,6 +16310,21 @@ class _Handler(BaseHTTPRequestHandler):
                     _fqs = parse_qs(_fp.query or "")
                     _fparams = {k: (v[0] if isinstance(v, list) and v else v) for k, v in _fqs.items()}
                     payload = self.dashboard.on_action("forecast", _fparams)
+                except Exception as e:
+                    payload = {"ok": False, "error": str(e)}
+                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if path_only.startswith("/api/device_sheet"):
+                try:
+                    _dq = parse_qs(urlparse(self.path).query)
+                    payload = self.dashboard.on_action("device_sheet", {"key": _dq.get("key", [""])[0]})
                 except Exception as e:
                     payload = {"ok": False, "error": str(e)}
                 body = json.dumps(payload, ensure_ascii=False).encode("utf-8")

@@ -4441,7 +4441,7 @@ class ActionDispatcher:
                 return {"ok": False, "error": str(e)}
 
         # --- Month so far against previous month and same month last year ---
-        if action in ("month_compare", "year_review", "baseload", "year_export"):
+        if action in ("month_compare", "year_review", "baseload", "year_export", "device_sheet"):
             try:
                 from shelly_analyzer.services.month_compare import compute_month_compare
                 _tzm = ZoneInfo("Europe/Berlin")
@@ -4470,6 +4470,10 @@ class ActionDispatcher:
                 if action == "baseload":
                     from shelly_analyzer.services.baseload import cached_baseload
                     return cached_baseload(self.storage.db, self.cfg, _nowm, unit_price=_um)
+                if action == "device_sheet":
+                    from shelly_analyzer.services.device_sheet import cached_device_sheet
+                    return cached_device_sheet(self.storage.db, self.cfg,
+                                               str(params.get("key") or ""), _nowm, unit_price=_um)
                 if action == "year_export":
                     from shelly_analyzer.services import year_export as _yx
                     try:

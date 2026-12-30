@@ -140,6 +140,11 @@ def api_baseload():
     return _action_endpoint("baseload")
 
 
+@bp.route("/api/device_sheet")
+def api_device_sheet():
+    return _action_endpoint("device_sheet")
+
+
 @bp.route("/api/year_export")
 def api_year_export():
     """Download the year's consumption and cost per month and meter (CSV or XLSX)."""

@@ -106,7 +106,7 @@ def compute_baseload(db, cfg, now: datetime, *, unit_price: float = 0.0) -> Dict
             continue
         w = statistics.median(r)
         if w > MIN_DEVICE_W:
-            devs.append({"name": names.get(key, key), "watts": round(w, 1),
+            devs.append({"key": key, "name": names.get(key, key), "watts": round(w, 1),
                          "annual_kwh": round(w * 8.76, 0),
                          "share_pct": round(w / cur * 100.0, 1) if cur > 0 else None})
     devs.sort(key=lambda x: -x["watts"])
