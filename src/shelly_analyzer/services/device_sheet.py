@@ -4,7 +4,8 @@
 Built from the same stored hourly figures the Costs tab uses
 (``consumer_hourly``), so the sheet agrees with the other cards: consumption of
 today, the last seven days and the year so far, each with its cost at the set
-tariff and the same stretch of the previous year; a month-by-month table that
+tariff and the same stretch of the previous year (only when both stretches are
+measured to a comparable extent); a month-by-month table that
 adds up to the year; and the standby share.  Standby is the time in which the
 hourly average power stays below ``STANDBY_W`` (energy of exactly those hours).
 A figure that cannot be measured is ``None``, never a made-up zero.
@@ -15,6 +16,8 @@ import logging
 import time
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
+
+from shelly_analyzer.services.month_compare import comparable_hours
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +38,12 @@ def window_sum(hours: Dict[int, float], start: datetime, end: datetime) -> Optio
     s, e = int(start.timestamp()), int(end.timestamp())
     vals = [max(0.0, float(k)) for h, k in hours.items() if s <= int(h) < e]
     return sum(vals) if vals else None
+
+
+def hour_count(hours: Dict[int, float], start: datetime, end: datetime) -> int:
+    """Number of measured hours in ``[start, end)``."""
+    s, e = int(start.timestamp()), int(end.timestamp())
+    return sum(1 for h in hours if s <= int(h) < e)
 
 
 def delta_pct(cur: Optional[float], prev: Optional[float]) -> Optional[float]:
@@ -86,7 +95,12 @@ def compute_device_sheet(db, cfg, key: str, now: datetime, *, unit_price: float 
     spans = [("day", day0, hour), ("week", hour - timedelta(days=7), hour), ("year", y0, hour)]
     for name, s, e in spans:
         cur = window_sum(hours, s, e)
-        prev = window_sum(hours, _stretch_back(s), _stretch_back(e))
+        pe = _stretch_back(e)
+        # the week keeps its seven days even when one side holds a 29 February
+        ps = pe - (e - s) if name == "week" else _stretch_back(s)
+        prev = window_sum(hours, ps, pe)
+        if not comparable_hours(hour_count(hours, s, e), hour_count(hours, ps, pe)):
+            prev = None  # the recording covers one side only in part
         out["periods"].append({
             "id": name, "kwh": cur,
             "cost": round(cur * unit_price, 2) if cur is not None and unit_price else None,

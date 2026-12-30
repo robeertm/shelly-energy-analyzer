@@ -5,8 +5,8 @@ Everything comes from the same functions the Costs tab and the month card use
 (:func:`report_consumption` through :func:`month_compare._window_figures`), so
 the twelve month figures add up to the year figure by construction.  The
 previous year is compared over the *same stretch* (up to the same day and hour
-while the year is still running) and only when it holds data; a figure that
-cannot be measured is ``None``, never a made-up zero.
+while the year is still running) and only when it is measured to a comparable
+extent; a figure that cannot be measured is ``None``, never a made-up zero.
 """
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 
 from shelly_analyzer.services.month_compare import (METRICS, LOWER_IS_BETTER,
-                                                    _window_figures, delta_pct,
-                                                    month_windows)
+                                                    _window_figures, comparable,
+                                                    delta_pct, month_windows)
 
 logger = logging.getLogger(__name__)
 
@@ -144,10 +144,11 @@ def compute_year_review(db, cfg, now: datetime, year: Optional[int] = None, *,
     prev = _same_stretch(now, year, win)
     pf = _window_figures(db, cfg, int(prev["start"].timestamp()),
                          int(prev["end"].timestamp()), **kw)
-    if any(pf[k] is not None for k in METRICS):
+    fair = {m: comparable(whole, pf, m) for m in METRICS}
+    if any(fair[m] and pf[m] is not None for m in METRICS):
         rows = []
         for m in METRICS:
-            cur, base = totals.get(m), pf[m]
+            cur, base = totals.get(m), pf[m] if fair[m] else None
             if cur is None and base is None:
                 continue
             if m == "autarky_pct":

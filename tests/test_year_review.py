@@ -92,3 +92,25 @@ def test_months_add_up_and_agree_with_month_card(tmp_path):
     assert abs(m[12]["cost_eur"] - card["cost_eur"]["current"]) < 0.01
     assert out["compare"] is None                      # nothing measured in 2025
     assert out["top"] and out["peak_day"]
+
+
+def test_previous_year_recorded_only_in_part_is_not_compared(monkeypatch):
+    from shelly_analyzer.services import energy_balance as eb
+    from shelly_analyzer.services import month_compare as mc
+
+    def review(prev_share):
+        def fig(db, cfg, s, e, **kw):
+            n = (e - s) // 3600
+            if datetime.fromtimestamp(s, TZ).year == 2025:
+                n = int(n * prev_share)
+            return {**dict.fromkeys(mc.METRICS), "consumption_kwh": n * 0.1,
+                    "hours": {"grid": 0, "pv": 0, "circuits": n}}
+        monkeypatch.setattr(yr, "_window_figures", fig)
+        monkeypatch.setattr(eb, "report_consumption",
+                            lambda *a, **k: SimpleNamespace(hours_total={}, kwh_by_key={}))
+        return yr.compute_year_review(None, None, datetime(2026, 12, 30, 10, tzinfo=TZ),
+                                      2026, unit_price=0.3)
+
+    assert review(0.16)["compare"] is None
+    row = review(1.0)["compare"]["rows"][0]
+    assert row["metric"] == "consumption_kwh" and abs(row["delta"]) < 0.1

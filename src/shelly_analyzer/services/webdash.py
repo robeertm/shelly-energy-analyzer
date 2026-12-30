@@ -6904,7 +6904,7 @@ function renderYearReview(d, box) {{
     }});
     h += '</tbody></table>';
   }} else {{
-    h += '<p class="info-msg">' + t('web.yr.no_prev', 'No data for {{y}} to compare with.', {{y: d.year - 1}}) + '</p>';
+    h += '<p class="info-msg">' + t('web.yr.no_prev', 'Not enough data from {{y}} to compare with.', {{y: d.year - 1}}) + '</p>';
   }}
   h += '<div class="card-title" style="margin-top:12px;font-size:13px">' + t('web.yx.title', 'Take the year with you') + '</div>' +
     '<p style="font-size:12px;margin:0 0 6px;color:var(--muted)">' + t('web.yx.hint', 'Consumption and cost per month and meter, for utility bills or tax.') + '</p>' +

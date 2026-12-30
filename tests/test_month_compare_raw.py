@@ -55,3 +55,16 @@ def test_grid_cost_and_pv_match_the_raw_rows(tmp_path: Path, monkeypatch):
     for m in ("consumption_kwh", "cost_eur", "production_kwh"):
         assert rows[m]["previous_year"] is None, m
         assert rows[m]["delta_prev_year"] is None, m
+
+
+def test_recording_that_began_within_the_previous_month(tmp_path: Path, monkeypatch):
+    # 40 days of history end on 17 December: November 1-17 is only half recorded.
+    monkeypatch.setattr(sim, "datetime", _FrozenDateTime)
+    sim.run(tmp_path, 40, 7)
+    cfg = load_config(tmp_path / "config.json")
+    db = Storage(tmp_path / "data").db
+    out = mc.compute_month_compare(db, cfg, FIXED, unit_price=0.32, feed_in=0.082)
+    rows = {r["metric"]: r for r in out["rows"]}
+    for m in ("consumption_kwh", "cost_eur", "production_kwh"):
+        assert rows[m]["current"] is not None, m
+        assert rows[m]["previous_month"] is None and rows[m]["delta_prev_month"] is None, m

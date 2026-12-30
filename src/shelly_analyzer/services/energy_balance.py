@@ -743,6 +743,23 @@ def consumer_hourly(db, cfg, key: str, start_ts: int, end_ts: int) -> Dict[int, 
     return out
 
 
+def measured_hours(db, cfg, start_ts: int, end_ts: int) -> Dict[str, int]:
+    """How many hours of ``[start_ts, end_ts)`` hold data, per source.
+
+    ``grid`` and ``pv`` are the supply meters, ``circuits`` the hours in which at
+    least one consumer was measured. A comparison of two periods needs this: a
+    sum over half a period is not comparable with a sum over a whole one.
+    """
+    grid_key, pv_key, _ = _resolve_source_keys(cfg)
+    last = end_ts - 1  # the hourly query includes its upper bound
+    circuits: set = set()
+    for k in consumer_keys(cfg):
+        circuits.update(_series_map(db, k, start_ts, last))
+    return {"grid": len(_series_map(db, grid_key, start_ts, last)),
+            "pv": len(_series_map(db, pv_key, start_ts, last)),
+            "circuits": len(circuits)}
+
+
 @dataclass
 class Co2Breakdown:
     """A physically consistent CO₂ attribution over a time range (all kg).

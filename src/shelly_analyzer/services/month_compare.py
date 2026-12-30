@@ -5,6 +5,10 @@ A half month set against a whole one always looks like a saving, so every window
 here ends at the same day of its month and the same hour — the figures say what
 the house did *up to now*, then what it had done by then in the months before.
 
+An earlier period is set against the current one only when both are measured to a
+comparable extent (:data:`MIN_COVERAGE`): where the recording began halfway
+through, the figure and its change are ``None``.
+
 All numbers come from the same functions the Costs and CO2 tabs use
 (:func:`report_consumption`, :func:`compute_co2`), so this card never tells a
 different story than those tabs.  Nothing is invented: a figure the installation
@@ -23,6 +27,8 @@ METRICS = ("consumption_kwh", "production_kwh", "cost_eur", "autarky_pct", "co2_
 # Which direction is good: a lower figure is better for these.
 LOWER_IS_BETTER = {"consumption_kwh": True, "production_kwh": False,
                    "cost_eur": True, "autarky_pct": False, "co2_kg": True}
+# Each of two periods must hold at least this share of the other's measured hours.
+MIN_COVERAGE = 0.9
 
 
 def _shift_month(year: int, month: int, delta: int) -> Tuple[int, int]:
@@ -56,9 +62,11 @@ def _window_figures(db, cfg, start_ts: int, end_ts: int, *, unit_price: float,
                     feed_in: float,
                     intensity_for: Optional[Callable[[int, int], Tuple[Dict[int, float], float]]]
                     ) -> Dict[str, Any]:
-    from shelly_analyzer.services.energy_balance import compute_co2, report_consumption
+    from shelly_analyzer.services.energy_balance import (compute_co2, measured_hours,
+                                                       report_consumption)
 
     fig: Dict[str, Any] = {m: None for m in METRICS}
+    fig["hours"] = measured_hours(db, cfg, start_ts, end_ts)
     rc = report_consumption(db, cfg, start_ts, end_ts, unit_price=unit_price,
                             feed_in_tariff=feed_in, totals_only=True)
     bal = rc.balance
@@ -93,6 +101,26 @@ def delta_pct(now_v: Optional[float], base: Optional[float]) -> Optional[float]:
     return round((now_v - base) / base * 100.0, 1)
 
 
+def comparable_hours(a: int, b: int) -> bool:
+    """Whether two periods with ``a`` and ``b`` measured hours may be compared."""
+    return a > 0 and b > 0 and a >= MIN_COVERAGE * b and b >= MIN_COVERAGE * a
+
+
+def comparable(cur: Dict[str, Any], base: Dict[str, Any], metric: str) -> bool:
+    """Whether ``metric`` of two :func:`_window_figures` results may be compared.
+
+    With a grid meter its series carries the figures, without one the circuits
+    do. Everything but the cost also depends on the PV series where there is one.
+    """
+    a, b = cur["hours"], base["hours"]
+    main = "grid" if a["grid"] or b["grid"] else "circuits"
+    if not comparable_hours(a[main], b[main]):
+        return False
+    if metric != "cost_eur" and (a["pv"] or b["pv"]):
+        return comparable_hours(a["pv"], b["pv"])
+    return True
+
+
 def compute_month_compare(db, cfg, now: datetime, *, unit_price: float,
                           feed_in: float = 0.0,
                           intensity_for: Optional[Callable] = None) -> Dict[str, Any]:
@@ -106,9 +134,10 @@ def compute_month_compare(db, cfg, now: datetime, *, unit_price: float,
     cur = figs["current"]
     rows = []
     for m in METRICS:
-        if all(figs[k][m] is None for k in figs):
-            continue  # nothing measured in any window: leave the row out
-        prev, year = figs["previous_month"][m], figs["previous_year"][m]
+        prev, year = (figs[k][m] if comparable(cur, figs[k], m) else None
+                      for k in ("previous_month", "previous_year"))
+        if cur[m] is None and prev is None and year is None:
+            continue  # nothing to show in any window: leave the row out
         row = {"metric": m, "current": cur[m], "previous_month": prev,
                "previous_year": year, "lower_is_better": LOWER_IS_BETTER[m]}
         if m == "autarky_pct":

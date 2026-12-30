@@ -32621,7 +32621,7 @@ _YEAR_REVIEW_I18N = {
         "web.yr.months": "Month by month",
         "web.yr.top": "Biggest consumers",
         "web.yr.vs_prev": "Against {y}",
-        "web.yr.no_prev": "No data for {y} to compare with.",
+        "web.yr.no_prev": "Not enough data from {y} to compare with.",
         "web.yr.month_link": "Compare this month with earlier months",
     },
     "de": {
@@ -32634,7 +32634,7 @@ _YEAR_REVIEW_I18N = {
         "web.yr.months": "Monat für Monat",
         "web.yr.top": "Größte Verbraucher",
         "web.yr.vs_prev": "Gegen {y}",
-        "web.yr.no_prev": "Keine Daten aus {y} zum Vergleich.",
+        "web.yr.no_prev": "Nicht genug Daten aus {y} zum Vergleich.",
         "web.yr.month_link": "Diesen Monat mit früheren Monaten vergleichen",
     },
     "es": {
@@ -32647,7 +32647,7 @@ _YEAR_REVIEW_I18N = {
         "web.yr.months": "Mes a mes",
         "web.yr.top": "Mayores consumidores",
         "web.yr.vs_prev": "Frente a {y}",
-        "web.yr.no_prev": "No hay datos de {y} para comparar.",
+        "web.yr.no_prev": "No hay suficientes datos de {y} para comparar.",
         "web.yr.month_link": "Comparar este mes con meses anteriores",
     },
     "fr": {
@@ -32660,7 +32660,7 @@ _YEAR_REVIEW_I18N = {
         "web.yr.months": "Mois par mois",
         "web.yr.top": "Plus gros consommateurs",
         "web.yr.vs_prev": "Par rapport à {y}",
-        "web.yr.no_prev": "Pas de données de {y} pour comparer.",
+        "web.yr.no_prev": "Pas assez de données de {y} pour comparer.",
         "web.yr.month_link": "Comparer ce mois aux mois précédents",
     },
     "pt": {
@@ -32673,7 +32673,7 @@ _YEAR_REVIEW_I18N = {
         "web.yr.months": "Mês a mês",
         "web.yr.top": "Maiores consumidores",
         "web.yr.vs_prev": "Em relação a {y}",
-        "web.yr.no_prev": "Sem dados de {y} para comparar.",
+        "web.yr.no_prev": "Dados de {y} insuficientes para comparar.",
         "web.yr.month_link": "Comparar este mês com meses anteriores",
     },
     "it": {
@@ -32686,7 +32686,7 @@ _YEAR_REVIEW_I18N = {
         "web.yr.months": "Mese per mese",
         "web.yr.top": "Maggiori consumatori",
         "web.yr.vs_prev": "Rispetto al {y}",
-        "web.yr.no_prev": "Nessun dato del {y} da confrontare.",
+        "web.yr.no_prev": "Dati del {y} insufficienti per un confronto.",
         "web.yr.month_link": "Confronta questo mese con i mesi precedenti",
     },
     "pl": {
@@ -32699,7 +32699,7 @@ _YEAR_REVIEW_I18N = {
         "web.yr.months": "Miesiąc po miesiącu",
         "web.yr.top": "Najwięksi odbiorcy",
         "web.yr.vs_prev": "W porównaniu z {y}",
-        "web.yr.no_prev": "Brak danych z {y} do porównania.",
+        "web.yr.no_prev": "Za mało danych z {y} do porównania.",
         "web.yr.month_link": "Porównaj ten miesiąc z wcześniejszymi",
     },
     "cs": {
@@ -32712,7 +32712,7 @@ _YEAR_REVIEW_I18N = {
         "web.yr.months": "Měsíc po měsíci",
         "web.yr.top": "Největší spotřebiče",
         "web.yr.vs_prev": "Oproti {y}",
-        "web.yr.no_prev": "Z roku {y} nejsou data k porovnání.",
+        "web.yr.no_prev": "Z roku {y} není dost dat k porovnání.",
         "web.yr.month_link": "Porovnat tento měsíc s dřívějšími",
     },
     "ru": {
@@ -32725,7 +32725,7 @@ _YEAR_REVIEW_I18N = {
         "web.yr.months": "Месяц за месяцем",
         "web.yr.top": "Крупнейшие потребители",
         "web.yr.vs_prev": "По сравнению с {y}",
-        "web.yr.no_prev": "Нет данных за {y} для сравнения.",
+        "web.yr.no_prev": "Недостаточно данных за {y} для сравнения.",
         "web.yr.month_link": "Сравнить этот месяц с прошлыми",
     },
 }

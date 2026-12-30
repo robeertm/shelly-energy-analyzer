@@ -113,3 +113,57 @@ def test_device_pane_has_a_tab_loader():
     a = js.index("var _TAB_LOADER_NAMES")
     assert "device:'loadDeviceSheet'" in js[a:js.index("function _tabLoaderFor", a)]
     assert "async function loadDeviceSheet" in js
+
+
+END = datetime(2026, 12, 30, 10, tzinfo=TZ)
+
+
+def _sheet(monkeypatch, hours, now):
+    _patch(monkeypatch, hours)
+    r = ds.compute_device_sheet(None, None, "a", now, unit_price=0.30)
+    return {p["id"]: p for p in r["periods"]}
+
+
+def _no_compare(p):
+    return p["delta_pct"] is None and p["prev_kwh"] is None and p["prev_cost"] is None
+
+
+def test_recording_begun_within_previous_year_gives_no_year_percent(monkeypatch):
+    h = _hours(datetime(2025, 11, 1, tzinfo=TZ), END, lambda t: 100)
+    p = _sheet(monkeypatch, h, END)
+    assert round(p["year"]["kwh"]) == 872 and _no_compare(p["year"])
+    # day and week are fully recorded on both sides
+    assert p["day"]["delta_pct"] == 0.0 and p["week"]["delta_pct"] == 0.0
+
+
+def test_complete_previous_year_gives_the_percent(monkeypatch):
+    h = _hours(datetime(2025, 1, 1, tzinfo=TZ), END, lambda t: 200 if t.year == 2026 else 100)
+    p = _sheet(monkeypatch, h, END)
+    assert p["year"]["delta_pct"] == 100.0 and p["year"]["prev_kwh"] is not None
+    assert p["year"]["prev_cost"] == round(p["year"]["prev_kwh"] * 0.30, 2)
+
+
+def test_gap_of_a_few_hours_keeps_the_comparison(monkeypatch):
+    h = _hours(datetime(2025, 1, 1, tzinfo=TZ), END, lambda t: 100)
+    for day in (datetime(2025, 3, 4, tzinfo=TZ), datetime(2026, 12, 27, tzinfo=TZ)):
+        for i in range(5):
+            h.pop(int((day + timedelta(hours=i)).timestamp()))
+    p = _sheet(monkeypatch, h, END)
+    assert p["year"]["delta_pct"] is not None and p["week"]["delta_pct"] is not None
+
+
+def test_current_period_recorded_only_in_part_gives_no_percent(monkeypatch):
+    # the plug was away for most of this year: the reverse direction
+    h = _hours(datetime(2025, 1, 1, tzinfo=TZ), datetime(2026, 3, 1, tzinfo=TZ), lambda t: 100)
+    h.update(_hours(datetime(2026, 12, 1, tzinfo=TZ), END, lambda t: 100))
+    p = _sheet(monkeypatch, h, END)
+    assert _no_compare(p["year"]) and p["year"]["kwh"] is not None
+
+
+def test_leap_day_and_the_week_around_it(monkeypatch):
+    h = _hours(datetime(2027, 1, 1, tzinfo=TZ), datetime(2028, 3, 3, tzinfo=TZ), lambda t: 100)
+    for now in (datetime(2028, 2, 29, 10, tzinfo=TZ), datetime(2028, 3, 2, 10, tzinfo=TZ)):
+        p = _sheet(monkeypatch, h, now)
+        assert p["day"]["delta_pct"] == 0.0 and p["week"]["delta_pct"] == 0.0
+        assert p["week"]["prev_kwh"] == p["week"]["kwh"]
+        assert abs(p["year"]["delta_pct"]) < 2.0
