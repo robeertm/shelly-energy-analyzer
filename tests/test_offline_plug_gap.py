@@ -384,7 +384,7 @@ console.log(JSON.stringify({
     assert res.returncode == 0, res.stderr
     out = json.loads(res.stdout)
     assert out["off_power"] == "—"           # no "0 W", no stale figure
-    assert out["on_power"] == "35 W"
+    assert out["on_power"] == "35\u202fW"
     assert "Hors ligne" in out["badge"] and "10 min" in out["badge"]
     assert 'class="off-badge"' in out["badge"]
     assert out["none"] == ""

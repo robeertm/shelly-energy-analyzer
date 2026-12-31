@@ -239,7 +239,7 @@ console.log(JSON.stringify({
     assert res.returncode == 0, res.stderr
     out = json.loads(res.stdout)
     assert out["wait_power"] == "—"           # no cached figure passed off as live
-    assert out["live_power"] == "35 W"
+    assert out["live_power"] == "35\u202fW"
     assert 'class="off-badge wait"' in out["wait_badge"]
     assert "Wartet" in out["wait_badge"] and 'title="Seit dem Start' in out["wait_badge"]
     assert "⚠ Offline" in out["off_badge"] and "10 min" in out["off_badge"]
