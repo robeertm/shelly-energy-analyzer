@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 from datetime import date, timedelta, datetime
 from pathlib import Path
 from typing import Dict, Iterable, Optional, Sequence, Tuple, List
@@ -8,6 +9,7 @@ from typing import Dict, Iterable, Optional, Sequence, Tuple, List
 import pandas as pd
 
 from shelly_analyzer.i18n import t, normalize_lang, format_date_local, format_datetime_local, format_hour_local, format_number_local
+from shelly_analyzer.services.month_compare import comparable
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
@@ -789,6 +791,26 @@ _C_LINE        = (0.800, 0.824, 0.843)
 _C_TEXT        = (0.173, 0.243, 0.314)
 
 
+@lru_cache(maxsize=1)
+def _mail_fonts() -> Tuple[str, str]:
+    """(regular, bold): the same Unicode face the current reports are set in."""
+    from shelly_analyzer.web.report_pdf import _Font
+
+    face = _Font()
+    return face.regular, face.bold
+
+
+# Where the figure of a comparison row starts, right of its label.
+_CMP_VALUE_X = 7.0 * cm
+
+
+def _fair(cur_hours: Dict[str, int], base_hours: Dict[str, int]) -> bool:
+    """The page's rule for two periods; without measured hours nothing compares."""
+    if not cur_hours or not base_hours:
+        return False
+    return comparable({"hours": cur_hours}, {"hours": base_hours}, "consumption_kwh")
+
+
 @dataclass
 class EmailReportData:
     """Rich data payload for email report PDF generation (v10.1)."""
@@ -802,6 +824,12 @@ class EmailReportData:
     co2_intensity_g_per_kwh: float = 380.0
     prev_kwh: float = 0.0                       # previous period total kWh
     prev_cost_eur: float = 0.0
+    # Measured hours per source (``energy_balance.measured_hours``) of the
+    # period and of those it is compared with. A previous figure is only shown
+    # as a comparison when the two are measured to a comparable extent.
+    hours: Dict[str, int] = field(default_factory=dict)
+    prev_hours: Dict[str, int] = field(default_factory=dict)
+    prev_same_weekday_hours: Dict[str, int] = field(default_factory=dict)
     price_per_kwh: float = 0.0
     vat_rate: float = 0.0                       # 0.0 if disabled
     version: str = ""
@@ -854,7 +882,7 @@ def _make_hourly_chart(hourly_kwh: List[float], lang: str, tmp_dir: Path) -> Opt
         fig.patch.set_facecolor("#F8FBFD")
         ax.set_facecolor("#F8FBFD")
         ax.bar(hours, vals, color=colors, width=0.7, zorder=3)
-        ax.set_xlabel("Hour", fontsize=8)
+        ax.set_xlabel(t(lang, "pdf.col.hour"), fontsize=8)
         ax.set_ylabel("kWh", fontsize=8)
         ax.set_xticks(hours)
         ax.set_xticklabels([f"{h:02d}" for h in hours], fontsize=6)
@@ -894,7 +922,7 @@ def _make_daily_chart(daily_kwh: List[Tuple[date, float]], lang: str, tmp_dir: P
         fig.patch.set_facecolor("#F8FBFD")
         ax.set_facecolor("#F8FBFD")
         ax.bar(range(len(days)), vals, color=colors, width=0.7, zorder=3)
-        ax.set_xlabel("Day" if normalize_lang(lang) == "en" else "Tag", fontsize=8)
+        ax.set_xlabel(t(lang, "pdf.mail.day"), fontsize=8)
         ax.set_ylabel("kWh", fontsize=8)
         ax.set_xticks(range(len(days)))
         ax.set_xticklabels(labels, fontsize=6)
@@ -957,7 +985,7 @@ def _make_stacked_hourly_chart(
             vals = np.array([per_device_hourly[name][h] if h < len(per_device_hourly[name]) else 0.0 for h in hours])
             ax.bar(hours, vals, bottom=bottoms, color=_device_color(idx), width=0.7, label=name[:25], zorder=3)
             bottoms += vals
-        ax.set_xlabel("Hour", fontsize=8)
+        ax.set_xlabel(t(lang, "pdf.col.hour"), fontsize=8)
         ax.set_ylabel("kWh", fontsize=8)
         ax.set_xticks(hours)
         ax.set_xticklabels([f"{h:02d}" for h in hours], fontsize=6)
@@ -1013,7 +1041,7 @@ def _make_stacked_daily_chart(
                     vals[date_idx[d]] = float(v or 0.0)
             ax.bar(range(n), vals, bottom=bottoms, color=_device_color(idx), width=0.7, label=name[:25], zorder=3)
             bottoms += vals
-        ax.set_xlabel("Day" if normalize_lang(lang) == "en" else "Tag", fontsize=8)
+        ax.set_xlabel(t(lang, "pdf.mail.day"), fontsize=8)
         ax.set_ylabel("kWh", fontsize=8)
         ax.set_xticks(range(n))
         ax.set_xticklabels(labels, fontsize=6)
@@ -1205,7 +1233,7 @@ def _make_co2_hourly_chart(
         fig.patch.set_facecolor("#F8FBFD")
         ax.set_facecolor("#F8FBFD")
         ax.bar(hours, vals, color=colors, width=0.7, zorder=3)
-        ax.set_xlabel("Hour", fontsize=8)
+        ax.set_xlabel(t(lang, "pdf.col.hour"), fontsize=8)
         ax.set_ylabel("kg CO₂", fontsize=8)
         ax.set_xticks(hours)
         ax.set_xticklabels([f"{h:02d}" for h in hours], fontsize=6)
@@ -1213,8 +1241,7 @@ def _make_co2_hourly_chart(
         ax.grid(axis="y", color="#D0DDE8", linewidth=0.6, zorder=0)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
-        title = f"CO₂ Emissions (ENTSO-E) – {total_kg:.3f} kg" if normalize_lang(lang) == "en" \
-            else f"CO₂-Emissionen (ENTSO-E) – {total_kg:.3f} kg"
+        title = f"{t(lang, 'pdf.mail.co2_title')} – {total_kg:.3f} kg"
         ax.set_title(title, fontsize=9)
         fig.tight_layout(pad=0.4)
 
@@ -1258,7 +1285,7 @@ def _make_co2_daily_chart(
         fig.patch.set_facecolor("#F8FBFD")
         ax.set_facecolor("#F8FBFD")
         ax.bar(range(len(days)), vals, color=colors, width=0.7, zorder=3)
-        ax.set_xlabel("Day" if normalize_lang(lang) == "en" else "Tag", fontsize=8)
+        ax.set_xlabel(t(lang, "pdf.mail.day"), fontsize=8)
         ax.set_ylabel("kg CO₂", fontsize=8)
         ax.set_xticks(range(len(days)))
         ax.set_xticklabels(labels, fontsize=6, rotation=45, ha="right")
@@ -1266,8 +1293,7 @@ def _make_co2_daily_chart(
         ax.grid(axis="y", color="#D0DDE8", linewidth=0.6, zorder=0)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
-        title = f"CO₂ Emissions (ENTSO-E) – {total_kg:.3f} kg" if normalize_lang(lang) == "en" \
-            else f"CO₂-Emissionen (ENTSO-E) – {total_kg:.3f} kg"
+        title = f"{t(lang, 'pdf.mail.co2_title')} – {total_kg:.3f} kg"
         ax.set_title(title, fontsize=9)
         fig.tight_layout(pad=0.4)
 
@@ -1307,12 +1333,19 @@ def _draw_header_band(c: canvas.Canvas, w: float, h: float,
     _rl_set_fill(c, _C_HEADER_BG)
     c.rect(0, y_top - band_h, w, band_h, stroke=0, fill=1)
     _rl_set_fill(c, _C_HEADER_TEXT)
-    c.setFont("Helvetica-Bold", 14)
+    c.setFont(_mail_fonts()[1], 14)
     c.drawString(1.8 * cm, y_top - 1.15 * cm, title)
-    c.setFont("Helvetica", 9)
+    c.setFont(_mail_fonts()[0], 9)
     c.drawRightString(w - 1.8 * cm, y_top - 1.15 * cm, subtitle)
     _rl_set_fill(c, _C_TEXT)
     return y_top - band_h - 0.35 * cm
+
+
+def _fit(c: canvas.Canvas, text: str, font: str, size: float, width: float) -> None:
+    """Set ``font``, shrunk until ``text`` fits into ``width`` (not below 5 pt)."""
+    while size > 5.0 and c.stringWidth(text, font, size) > width:
+        size -= 0.5
+    c.setFont(font, size)
 
 
 def _draw_kpi_box(c: canvas.Canvas, x: float, y_top: float,
@@ -1324,36 +1357,44 @@ def _draw_kpi_box(c: canvas.Canvas, x: float, y_top: float,
     c.setLineWidth(0.8)
     c.roundRect(x, y_top - bh, bw, bh, 4, stroke=1, fill=1)
     _rl_set_fill(c, _C_NEUTRAL)
-    c.setFont("Helvetica", 8)
+    inner = bw - 0.2 * cm
+    _fit(c, label, _mail_fonts()[0], 8, inner)
     c.drawCentredString(x + bw / 2, y_top - 0.65 * cm, label)
     _rl_set_fill(c, _C_TEXT)
-    c.setFont("Helvetica-Bold", 16)
-    c.drawCentredString(x + bw / 2, y_top - 1.45 * cm, value)
+    _fit(c, value, _mail_fonts()[1], 16, inner)
+    # lower boxes (device pages) keep value and unit inside their frame
+    c.drawCentredString(x + bw / 2, y_top - min(1.45 * cm, bh * 0.72), value)
     if unit:
         _rl_set_fill(c, _C_NEUTRAL)
-        c.setFont("Helvetica", 8)
-        c.drawCentredString(x + bw / 2, y_top - 1.90 * cm, unit)
+        _fit(c, unit, _mail_fonts()[0], 8, inner)
+        c.drawCentredString(x + bw / 2, y_top - min(1.90 * cm, bh - 0.12 * cm), unit)
     _rl_set_fill(c, _C_TEXT)
 
 
 def _draw_comparison_line(c: canvas.Canvas, x: float, y: float,
                           label: str, current_kwh: float,
-                          prev_kwh: float, lang: str) -> float:
-    """Draw a +/-% comparison row; returns y after the row."""
-    if prev_kwh and prev_kwh > 0:
+                          prev_kwh: float, lang: str, fair: bool) -> float:
+    """Draw a +/-% comparison row; returns y after the row.
+
+    Without ``fair`` (see :func:`_fair`) the row says so instead of a figure.
+    """
+    if not fair:
+        diff_str = t(lang, "report.cmp.none")
+        color    = _C_NEUTRAL
+    elif prev_kwh and prev_kwh > 0:
         diff_pct = (current_kwh - prev_kwh) / prev_kwh * 100.0
         arrow    = "+" if diff_pct >= 0 else ""
         color    = _C_NEGATIVE if diff_pct > 5 else (_C_POSITIVE if diff_pct < -5 else _C_NEUTRAL)
-        diff_str = f"{arrow}{diff_pct:.1f}%"
+        diff_str = f"{arrow}{format_number_local(lang, diff_pct, 1)}%"
     else:
         diff_str = "—"
         color    = _C_NEUTRAL
-    c.setFont("Helvetica", 9)
+    c.setFont(_mail_fonts()[0], 9)
     _rl_set_fill(c, _C_NEUTRAL)
     c.drawString(x, y, label)
     _rl_set_fill(c, color)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawString(x + 5.5 * cm, y, diff_str)
+    c.setFont(_mail_fonts()[1], 9)
+    c.drawString(x + _CMP_VALUE_X, y, diff_str)
     _rl_set_fill(c, _C_TEXT)
     return y - 0.55 * cm
 
@@ -1379,7 +1420,6 @@ def _draw_device_table_enhanced(
     _rl_set_fill(c, _C_TH_BG)
     c.rect(margin, y - row_h, tw, row_h, stroke=0, fill=1)
     _rl_set_fill(c, _C_TH_TEXT)
-    c.setFont("Helvetica-Bold", 8)
     hdrs = [
         t(lang, "pdf.col.name"),
         "kWh", "%",
@@ -1388,8 +1428,10 @@ def _draw_device_table_enhanced(
         t(lang, "pdf.col.max_w"),
         "CO\u2082 (kg)",
     ]
+    _fit(c, hdrs[0], _mail_fonts()[1], 8, col_x[1] - col_x[0] - 1.5 * cm)
     c.drawString(col_x[0] + 0.1 * cm, y - 0.38 * cm, hdrs[0])
     for i in range(1, 7):
+        _fit(c, hdrs[i], _mail_fonts()[1], 8, col_x[i] - col_x[i - 1] - 0.16 * cm)
         c.drawRightString(col_x[i] - 0.08 * cm, y - 0.38 * cm, hdrs[i])
     y -= row_h
     _rl_set_fill(c, _C_TEXT)
@@ -1403,7 +1445,7 @@ def _draw_device_table_enhanced(
         _rl_set_fill(c, _C_TEXT)
         pct = row.kwh_total / total_kwh * 100.0
         co2 = row.kwh_total * co2_intensity / 1000.0
-        c.setFont("Helvetica", 8)
+        c.setFont(_mail_fonts()[0], 8)
         c.drawString(col_x[0] + 0.1 * cm, y - 0.38 * cm, (row.name or "")[:32])
         c.drawRightString(col_x[1] - 0.08 * cm, y - 0.38 * cm, _fmt_kwh(row.kwh_total, lang))
         c.drawRightString(col_x[2] - 0.08 * cm, y - 0.38 * cm, f"{pct:.1f}%")
@@ -1432,7 +1474,7 @@ def _draw_totals_row(c: canvas.Canvas, w: float, y: float,
     _rl_set_fill(c, (0.941, 0.961, 0.980))
     c.rect(margin, y - row_h, tw, row_h, stroke=0, fill=1)
     _rl_set_fill(c, _C_TEXT)
-    c.setFont("Helvetica-Bold", 8)
+    c.setFont(_mail_fonts()[1], 8)
     lbl = t(lang, "pdf.total") if t(lang, "pdf.total") else "Total"
     c.drawString(margin + 0.1 * cm, y - 0.38 * cm, lbl)
     col2 = margin + tw * 0.36
@@ -1469,7 +1511,7 @@ def _embed_chart(c: canvas.Canvas, w: float, y: float,
 def _draw_footer(c: canvas.Canvas, w: float, page_n: int, version: str, lang: str) -> None:
     """Draw page footer with page number and app name."""
     _rl_set_fill(c, _C_NEUTRAL)
-    c.setFont("Helvetica", 7)
+    c.setFont(_mail_fonts()[0], 7)
     app_str = f"Shelly Energy Analyzer {version}" if version else "Shelly Energy Analyzer"
     c.drawString(1.8 * cm, 0.7 * cm, app_str)
     c.drawRightString(w - 1.8 * cm, 0.7 * cm, str(page_n))
@@ -1517,7 +1559,7 @@ def export_pdf_email_daily(
     page_n = 1
 
     date_str = data.period_start.strftime("%Y-%m-%d")
-    title_str = "Daily Energy Report"
+    title_str = t(lang, "pdf.email_report.daily_title")
 
     # ------------------------------------------------------------------ Page 1: Overview
     y = _draw_header_band(c, pw, ph, title_str, date_str)
@@ -1538,9 +1580,9 @@ def export_pdf_email_daily(
     y -= kpi_h + 0.3 * cm
 
     # Row 2 of KPIs: avg W | peak W | peak hour
-    avg_w_lbl  = "Avg Power"
-    peak_w_lbl = "Peak Power"
-    peak_h_lbl = "Peak Hour"
+    avg_w_lbl  = t(lang, "pdf.mail.avg_power")
+    peak_w_lbl = t(lang, "pdf.mail.peak_power")
+    peak_h_lbl = t(lang, "pdf.mail.peak_hour")
     _draw_kpi_box(c, margin,                         y, kpi_w, kpi_h,
                   avg_w_lbl, _fmt_int(avg_w, lang), "W")
     _draw_kpi_box(c, margin + kpi_w + kpi_gap,       y, kpi_w, kpi_h,
@@ -1551,9 +1593,9 @@ def export_pdf_email_daily(
 
     # Row 3 of KPIs: Spot price (if enabled)
     if data.spot_enabled and data.spot_total_eur > 0:
-        _spot_lbl = "Dynamic Spot"
-        _spot_avg_lbl = "\u00d8 Spot Price"
-        _spot_cur_lbl = "Current"
+        _spot_lbl = t(lang, "pdf.mail.spot")
+        _spot_avg_lbl = t(lang, "pdf.mail.spot_avg")
+        _spot_cur_lbl = t(lang, "pdf.mail.spot_now")
         _delta_eur = data.spot_total_eur - total_eur
         _delta_sign = "+" if _delta_eur > 0 else ""
         _draw_kpi_box(c, margin,                         y, kpi_w, kpi_h,
@@ -1568,11 +1610,15 @@ def export_pdf_email_daily(
                           f"{data.spot_current_ct:.1f}", "ct/kWh")
         y -= kpi_h + 0.3 * cm
 
+    y -= 0.2 * cm
+
     # Comparisons
-    prev_day_lbl = "vs. previous day:"
-    prev_wk_lbl  = "vs. same weekday last week:"
-    y = _draw_comparison_line(c, margin, y, prev_day_lbl, total_kwh, data.prev_kwh, lang)
-    y = _draw_comparison_line(c, margin, y, prev_wk_lbl,  total_kwh, data.prev_same_weekday_kwh, lang)
+    prev_day_lbl = t(lang, "pdf.email_report.vs_prev_day")
+    prev_wk_lbl  = t(lang, "pdf.mail.vs_same_wd")
+    y = _draw_comparison_line(c, margin, y, prev_day_lbl, total_kwh, data.prev_kwh, lang,
+                              _fair(data.hours, data.prev_hours))
+    y = _draw_comparison_line(c, margin, y, prev_wk_lbl,  total_kwh, data.prev_same_weekday_kwh, lang,
+                              _fair(data.hours, data.prev_same_weekday_hours))
     y -= 0.3 * cm
 
     # Separator
@@ -1583,8 +1629,8 @@ def export_pdf_email_daily(
 
     # Device table
     _rl_set_fill(c, _C_TEXT)
-    c.setFont("Helvetica-Bold", 10)
-    sec_lbl = "Consumption by Device"
+    c.setFont(_mail_fonts()[1], 10)
+    sec_lbl = t(lang, "pdf.email_report.devices_section")
     c.drawString(margin, y, sec_lbl)
     y -= 0.6 * cm
 
@@ -1599,17 +1645,17 @@ def export_pdf_email_daily(
         c.setLineWidth(0.4)
         c.line(margin, y, pw - margin, y)
         y -= 0.45 * cm
-        hl_lbl = "Highlights / Lowlights"
+        hl_lbl = t(lang, "pdf.mail.highlights")
         _rl_set_fill(c, _C_TEXT)
-        c.setFont("Helvetica-Bold", 9)
+        c.setFont(_mail_fonts()[1], 9)
         c.drawString(margin, y, hl_lbl)
         y -= 0.45 * cm
         sorted_t = sorted(data.totals, key=lambda r: r.kwh_total, reverse=True)
-        c.setFont("Helvetica", 8)
-        hl_high_lbl = "Top consumer:"
-        hl_low_lbl  = "Lowest consumer:"
-        ph_high_lbl = "Highest-consumption hour:"
-        ph_low_lbl  = "Lowest-consumption hour:"
+        c.setFont(_mail_fonts()[0], 8)
+        hl_high_lbl = t(lang, "pdf.mail.top_consumer")
+        hl_low_lbl  = t(lang, "pdf.mail.low_consumer")
+        ph_high_lbl = t(lang, "pdf.mail.high_hour")
+        ph_low_lbl  = t(lang, "pdf.mail.low_hour")
         _rl_set_fill(c, _C_TEXT)
         if sorted_t:
             best = sorted_t[0]
@@ -1634,7 +1680,7 @@ def export_pdf_email_daily(
 
     # ------------------------------------------------------------------ Overview chart: embed on page 1 if space allows
     if stacked_chart and stacked_chart.exists():
-        ch_title = "Hourly Consumption (stacked)"
+        ch_title = t(lang, "pdf.email_report.hourly_chart")
         if y > 7.0 * cm:
             # Enough room on page 1 – embed directly
             y -= 0.3 * cm
@@ -1643,7 +1689,7 @@ def export_pdf_email_daily(
             c.line(margin, y, pw - margin, y)
             y -= 0.4 * cm
             _rl_set_fill(c, _C_TEXT)
-            c.setFont("Helvetica-Bold", 9)
+            c.setFont(_mail_fonts()[1], 9)
             c.drawString(margin, y, ch_title)
             y -= 0.35 * cm
             y = _embed_chart(c, pw, y, stacked_chart, ch_title, min(5.5 * cm, y - 2.0 * cm))
@@ -1674,7 +1720,7 @@ def export_pdf_email_daily(
             dirty_thresh=data.co2_dirty_thresh,
         )
     if co2_chart:
-        co2_title = "CO₂ Emissions (ENTSO-E)"
+        co2_title = t(lang, "pdf.mail.co2_title")
         c.showPage()
         page_n += 1
         y2 = _draw_header_band(c, pw, ph, co2_title, date_str)
@@ -1694,7 +1740,7 @@ def export_pdf_email_daily(
         col_r   = margin + col_w + col_gap   # x-start of right column
         kpi_h2  = 1.6 * cm
         kpi_gap2 = 0.2 * cm
-        detail_title = "Device Details"
+        detail_title = t(lang, "pdf.mail.details")
 
         for pair_start in range(0, len(dev_names), 2):
             c.showPage()
@@ -1718,7 +1764,7 @@ def export_pdf_email_daily(
 
                 # Device heading (coloured)
                 _rl_set_fill(c, _device_color(dev_idx))
-                c.setFont("Helvetica-Bold", 9)
+                c.setFont(_mail_fonts()[1], 9)
                 c.drawString(col_x, y_col, dev_name[:32])
                 _rl_set_fill(c, _C_TEXT)
                 y_col -= 0.5 * cm
@@ -1729,7 +1775,7 @@ def export_pdf_email_daily(
                     kw3 = (col_w - 2 * kpi_gap2) / 3
                     _draw_kpi_box(c, col_x,                       y_col, kw3, kpi_h2, "kWh", _fmt_kwh(row.kwh_total, lang), "kWh")
                     _draw_kpi_box(c, col_x + kw3 + kpi_gap2,      y_col, kw3, kpi_h2, "EUR", _fmt_money(row.cost_eur, lang), "EUR")
-                    _draw_kpi_box(c, col_x + 2*(kw3 + kpi_gap2),  y_col, kw3, kpi_h2, "Share", f"{pct:.1f}", "%")
+                    _draw_kpi_box(c, col_x + 2*(kw3 + kpi_gap2),  y_col, kw3, kpi_h2, t(lang, "pdf.mail.share"), f"{pct:.1f}", "%")
                     y_col -= kpi_h2 + 0.25 * cm
 
                 # Compact stats line
@@ -1737,10 +1783,10 @@ def export_pdf_email_daily(
                 op_hours  = len(nonzero_h)
                 if row:
                     _rl_set_fill(c, _C_NEUTRAL)
-                    c.setFont("Helvetica", 7)
-                    op_lbl = "Active"
-                    avg_lbl = "Avg"
-                    pk_lbl = "Max"
+                    c.setFont(_mail_fonts()[0], 7)
+                    op_lbl = t(lang, "pdf.mail.active")
+                    avg_lbl = t(lang, "pdf.mail.avg")
+                    pk_lbl = t(lang, "pdf.mail.max")
                     c.drawString(col_x, y_col,
                         f"{op_lbl}: {op_hours}h  ·  {avg_lbl}: {_fmt_int(row.avg_power_w, lang)} W  ·  {pk_lbl}: {_fmt_int(row.max_power_w, lang)} W")
                     _rl_set_fill(c, _C_TEXT)
@@ -1814,7 +1860,7 @@ def export_pdf_email_monthly(
     page_n  = 1
 
     period_str = f"{data.period_start.strftime('%Y-%m-%d')} \u2013 {data.period_end.strftime('%Y-%m-%d')}"
-    title_str  = "Monthly Energy Report"
+    title_str  = t(lang, "pdf.email_report.monthly_title")
 
     # ------------------------------------------------------------------ Page 1: Overview
     y = _draw_header_band(c, pw, ph, title_str, period_str)
@@ -1825,10 +1871,10 @@ def export_pdf_email_monthly(
 
     # Row 1: kWh | EUR | CO2
     _draw_kpi_box(c, margin,                         y, kpi_w, kpi_h,
-                  "Total kWh",
+                  t(lang, "pdf.report.total_energy"),
                   _fmt_kwh(total_kwh, lang), "kWh")
     _draw_kpi_box(c, margin + kpi_w + kpi_gap,       y, kpi_w, kpi_h,
-                  "Total Cost",
+                  t(lang, "pdf.report.total_cost"),
                   _fmt_money(total_eur, lang), "EUR")
     _draw_kpi_box(c, margin + 2 * (kpi_w + kpi_gap), y, kpi_w, kpi_h,
                   "CO\u2082",
@@ -1837,21 +1883,21 @@ def export_pdf_email_monthly(
 
     # Row 2: day avg | worst day | best day
     _draw_kpi_box(c, margin,                         y, kpi_w, kpi_h,
-                  "Daily avg",
+                  t(lang, "pdf.mail.daily_avg"),
                   _fmt_kwh(day_avg, lang), "kWh/d")
     _draw_kpi_box(c, margin + kpi_w + kpi_gap,       y, kpi_w, kpi_h,
-                  "Peak day",
+                  t(lang, "pdf.mail.peak_day"),
                   worst_day_str, "")
     _draw_kpi_box(c, margin + 2 * (kpi_w + kpi_gap), y, kpi_w, kpi_h,
-                  "Best day",
+                  t(lang, "pdf.mail.best_day"),
                   best_day_str, "")
     y -= kpi_h + 0.3 * cm
 
     # Row 3: Spot price (if enabled)
     if data.spot_enabled and data.spot_total_eur > 0:
-        _spot_lbl_m = "Dynamic Spot"
-        _spot_avg_lbl_m = "\u00d8 Spot Price"
-        _spot_cur_lbl_m = "Current"
+        _spot_lbl_m = t(lang, "pdf.mail.spot")
+        _spot_avg_lbl_m = t(lang, "pdf.mail.spot_avg")
+        _spot_cur_lbl_m = t(lang, "pdf.mail.spot_now")
         _delta_eur_m = data.spot_total_eur - total_eur
         _delta_sign_m = "+" if _delta_eur_m > 0 else ""
         _draw_kpi_box(c, margin,                         y, kpi_w, kpi_h,
@@ -1869,27 +1915,28 @@ def export_pdf_email_monthly(
     y -= 0.2 * cm
 
     # Comparisons
-    prev_mo_lbl = "vs. previous month:"
-    y = _draw_comparison_line(c, margin, y, prev_mo_lbl, total_kwh, data.prev_kwh, lang)
-    # Absolute difference line
-    if data.prev_kwh and data.prev_kwh > 0:
+    prev_mo_lbl = t(lang, "pdf.email_report.vs_prev_month")
+    fair_month = _fair(data.hours, data.prev_hours)
+    y = _draw_comparison_line(c, margin, y, prev_mo_lbl, total_kwh, data.prev_kwh, lang, fair_month)
+    # Absolute difference line -- money and kWh only for comparable periods
+    if fair_month and data.prev_kwh and data.prev_kwh > 0:
         diff_abs = total_kwh - data.prev_kwh
         diff_eur = total_eur - data.prev_cost_eur
         sign_k = "+" if diff_abs >= 0 else ""
         sign_e = "+" if diff_eur >= 0 else ""
         _rl_set_fill(c, _C_NEUTRAL)
-        c.setFont("Helvetica", 8)
+        c.setFont(_mail_fonts()[0], 8)
         abs_str = f"({sign_k}{_fmt_kwh(diff_abs, lang)} kWh, {sign_e}{_fmt_money(diff_eur, lang)} EUR)"
-        c.drawString(margin + 5.5 * cm, y, abs_str)
+        c.drawString(margin + _CMP_VALUE_X, y, abs_str)
         _rl_set_fill(c, _C_TEXT)
     y -= 0.4 * cm
 
     # Weekday / weekend split
     if data.weekday_avg_kwh > 0 or data.weekend_avg_kwh > 0:
         _rl_set_fill(c, _C_NEUTRAL)
-        c.setFont("Helvetica", 8)
-        wk_lbl = "Weekday avg:"
-        we_lbl = "Weekend avg:"
+        c.setFont(_mail_fonts()[0], 8)
+        wk_lbl = t(lang, "report.kpi.wkday_avg") + ":"
+        we_lbl = t(lang, "report.kpi.wkend_avg") + ":"
         c.drawString(margin, y, f"{wk_lbl}  {_fmt_kwh(data.weekday_avg_kwh, lang)} kWh/d")
         c.drawString(margin + (pw - 2 * margin) / 2, y, f"{we_lbl}  {_fmt_kwh(data.weekend_avg_kwh, lang)} kWh/d")
         _rl_set_fill(c, _C_TEXT)
@@ -1904,8 +1951,8 @@ def export_pdf_email_monthly(
 
     # Enhanced device table
     _rl_set_fill(c, _C_TEXT)
-    c.setFont("Helvetica-Bold", 10)
-    sec_lbl = "Consumption by Device"
+    c.setFont(_mail_fonts()[1], 10)
+    sec_lbl = t(lang, "pdf.email_report.devices_section")
     c.drawString(margin, y, sec_lbl)
     y -= 0.6 * cm
 
@@ -1915,7 +1962,7 @@ def export_pdf_email_monthly(
 
     # ------------------------------------------------------------------ Overview chart: embed on page 1 if space allows
     if stacked_chart and stacked_chart.exists():
-        ch_title = "Daily Consumption (stacked)"
+        ch_title = t(lang, "pdf.email_report.daily_chart")
         if y > 7.0 * cm:
             # Enough room on page 1 – embed directly
             y -= 0.3 * cm
@@ -1924,7 +1971,7 @@ def export_pdf_email_monthly(
             c.line(margin, y, pw - margin, y)
             y -= 0.4 * cm
             _rl_set_fill(c, _C_TEXT)
-            c.setFont("Helvetica-Bold", 9)
+            c.setFont(_mail_fonts()[1], 9)
             c.drawString(margin, y, ch_title)
             y -= 0.35 * cm
             y = _embed_chart(c, pw, y, stacked_chart, ch_title, min(5.5 * cm, y - 2.0 * cm))
@@ -1955,7 +2002,7 @@ def export_pdf_email_monthly(
             dirty_thresh=data.co2_dirty_thresh,
         )
     if co2_chart:
-        co2_title = "CO₂ Emissions (ENTSO-E)"
+        co2_title = t(lang, "pdf.mail.co2_title")
         c.showPage()
         page_n += 1
         y2 = _draw_header_band(c, pw, ph, co2_title, period_str)
@@ -1975,7 +2022,7 @@ def export_pdf_email_monthly(
         col_r   = margin + col_w + col_gap
         kpi_h2  = 1.6 * cm
         kpi_gap2 = 0.2 * cm
-        detail_title = "Device Details"
+        detail_title = t(lang, "pdf.mail.details")
 
         for pair_start in range(0, len(dev_names), 2):
             c.showPage()
@@ -1999,7 +2046,7 @@ def export_pdf_email_monthly(
 
                 # Device heading (coloured)
                 _rl_set_fill(c, _device_color(dev_idx))
-                c.setFont("Helvetica-Bold", 9)
+                c.setFont(_mail_fonts()[1], 9)
                 c.drawString(col_x, y_col, dev_name[:32])
                 _rl_set_fill(c, _C_TEXT)
                 y_col -= 0.5 * cm
@@ -2010,7 +2057,7 @@ def export_pdf_email_monthly(
                     kw3 = (col_w - 2 * kpi_gap2) / 3
                     _draw_kpi_box(c, col_x,                       y_col, kw3, kpi_h2, "kWh", _fmt_kwh(row.kwh_total, lang), "kWh")
                     _draw_kpi_box(c, col_x + kw3 + kpi_gap2,      y_col, kw3, kpi_h2, "EUR", _fmt_money(row.cost_eur, lang), "EUR")
-                    _draw_kpi_box(c, col_x + 2*(kw3 + kpi_gap2),  y_col, kw3, kpi_h2, "Share", f"{pct:.1f}", "%")
+                    _draw_kpi_box(c, col_x + 2*(kw3 + kpi_gap2),  y_col, kw3, kpi_h2, t(lang, "pdf.mail.share"), f"{pct:.1f}", "%")
                     y_col -= kpi_h2 + 0.25 * cm
 
                 # Compact day stats
@@ -2023,13 +2070,13 @@ def export_pdf_email_monthly(
                     fh_avg = sum(day_vals[:half]) / half
                     sh_avg = sum(day_vals[half:]) / max(1, len(day_vals) - half)
                     if sh_avg > fh_avg * 1.05:
-                        trend = "Rising"
+                        trend = t(lang, "pdf.mail.rising")
                     elif sh_avg < fh_avg * 0.95:
-                        trend = "Falling"
+                        trend = t(lang, "pdf.mail.falling")
                     else:
-                        trend = "Stable"
+                        trend = t(lang, "pdf.mail.stable")
                     _rl_set_fill(c, _C_NEUTRAL)
-                    c.setFont("Helvetica", 7)
+                    c.setFont(_mail_fonts()[0], 7)
                     c.drawString(col_x, y_col,
                         f"Min: {_fmt_kwh(min_d, lang)}  Ø: {_fmt_kwh(avg_d, lang)}  Max: {_fmt_kwh(max_d, lang)} kWh/d  ·  {trend}")
                     _rl_set_fill(c, _C_TEXT)
@@ -2061,7 +2108,7 @@ def export_pdf_email_monthly(
     if top5_chart and top5_chart.exists():
         c.showPage()
         page_n += 1
-        top_title = "Top-5 Consumers"
+        top_title = t(lang, "pdf.email_report.top_consumers")
         y3 = _draw_header_band(c, pw, ph, top_title, period_str)
         y3 -= 0.4 * cm
         _embed_chart(c, pw, y3, top5_chart, top_title, ph - 5.0 * cm)
@@ -2070,14 +2117,14 @@ def export_pdf_email_monthly(
         y3 -= min(12.0 * cm, ph - 6.0 * cm)
         if y3 > 5.0 * cm:
             _rl_set_fill(c, _C_TEXT)
-            c.setFont("Helvetica-Bold", 9)
+            c.setFont(_mail_fonts()[1], 9)
             c.drawString(margin, y3, top_title)
             y3 -= 0.5 * cm
             for rank, tr in enumerate(sorted_t, 1):
                 if y3 < 3.0 * cm:
                     break
                 pct = tr.kwh_total / total_kwh * 100 if total_kwh > 0 else 0.0
-                c.setFont("Helvetica", 8)
+                c.setFont(_mail_fonts()[0], 8)
                 _rl_set_fill(c, _C_TEXT)
                 c.drawString(margin + 0.2 * cm, y3,
                              f"{rank}. {tr.name[:35]}")

@@ -121,6 +121,19 @@ def comparable(cur: Dict[str, Any], base: Dict[str, Any], metric: str) -> bool:
     return True
 
 
+def comparable_windows(db, cfg, cur: Tuple[int, int], base: Tuple[int, int], *,
+                       per: int = 1) -> bool:
+    """:func:`comparable` (consumption) for two time ranges ``[start, end)``.
+
+    For an average, ``base`` spans ``per`` periods the length of ``cur``.
+    """
+    from shelly_analyzer.services.energy_balance import measured_hours
+
+    a, b = measured_hours(db, cfg, *cur), measured_hours(db, cfg, *base)
+    return comparable({"hours": {k: v * per for k, v in a.items()}}, {"hours": b},
+                      "consumption_kwh")
+
+
 def compute_month_compare(db, cfg, now: datetime, *, unit_price: float,
                           feed_in: float = 0.0,
                           intensity_for: Optional[Callable] = None) -> Dict[str, Any]:

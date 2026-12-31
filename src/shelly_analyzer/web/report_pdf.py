@@ -616,7 +616,7 @@ class _Doc:
         self.y -= 4
 
     def verlauf(self, punkte: Sequence[Tuple[str, float]], preis: float,
-                hoehe: float = 68.0) -> None:
+                hoehe: float = 68.0, mittel_zeigen: bool = True) -> None:
         """Balken je Tag mit Beschriftung, Wert ueber dem Balken und dem
         Mittel als Linie. Der heutige (letzte) Balken ist abgesetzt."""
         if not punkte:
@@ -633,11 +633,12 @@ class _Doc:
         # Zuerst die Linie, dann die Balken darueber: so verdeckt sie keine
         # Zahl und bleibt trotzdem in den Luecken sichtbar.
         y_m = grund + (mittel / hoch) * (hoehe - 12)
-        c.setStrokeColorRGB(*WARN)
-        c.setLineWidth(0.8)
-        c.setDash(3, 2)
-        c.line(MARGIN, y_m, PAGE_W - MARGIN, y_m)
-        c.setDash()
+        if mittel_zeigen:
+            c.setStrokeColorRGB(*WARN)
+            c.setLineWidth(0.8)
+            c.setDash(3, 2)
+            c.line(MARGIN, y_m, PAGE_W - MARGIN, y_m)
+            c.setDash()
         for i, (label, v) in enumerate(punkte):
             x = MARGIN + i * bb
             bh = (v / hoch) * (hoehe - 12)
@@ -658,7 +659,7 @@ class _Doc:
             c.setFillColorRGB(*MUTED)
             c.setFont(f.regular, 6.6)
             c.drawCentredString(x + bb / 2, grund - 10, f.safe(label))
-        self._verlauf_mittel = mittel
+        self._verlauf_mittel = mittel if mittel_zeigen else 0.0
         c.setStrokeColorRGB(*INK_SOFT)
         c.setLineWidth(0.7)
         c.line(MARGIN, grund, PAGE_W - MARGIN, grund)
@@ -866,6 +867,14 @@ def _vergleich(kwh: float, bezug: float, preis: float,
     }
 
 
+def _ohne_vergleich(doc: "_Doc", data: Dict[str, Any], lang: str) -> None:
+    """Nennt die Zeitraeume, mit denen mangels Messung nicht verglichen wird."""
+    fehlt = list(data.get("no_compare") or [])
+    if fehlt:
+        doc.hinweis(_t(lang, "report.cmp.no_data", periods=", ".join(
+            _t(lang, "report.cmp.p." + p) for p in fehlt)))
+
+
 # ═══════════════════════════ Tagesbericht ═════════════════════════════════
 
 
@@ -1061,6 +1070,7 @@ def build_daily_pdf(out: Path, data: Dict[str, Any],
             "color": MUTED, "value_color": INK})
     if zweite:
         doc.kpi_reihe(zweite[:4])
+    _ohne_vergleich(doc, data, lang)
 
     # ── Energiebilanz: ohne sie ist eine Verbrauchszahl eine Behauptung ──
     bilanz = _bilanz_zeilen(data, lang)
@@ -1162,7 +1172,8 @@ def build_daily_pdf(out: Path, data: Dict[str, Any],
     verlauf = list(data.get("last7_days") or [])
     if len(verlauf) >= 3:
         doc.abschnitt(T("sec.last7"), braucht=100)
-        doc.verlauf([(str(a), float(b)) for a, b in verlauf], preis)
+        doc.verlauf([(str(a), float(b)) for a, b in verlauf], preis,
+                    mittel_zeigen=float(data.get("avg7_kwh") or 0) > 0)
         mittel = getattr(doc, "_verlauf_mittel", 0.0)
         if mittel:
             doc.hinweis(T("last7.note", v=z(mittel, 2)))
@@ -1256,6 +1267,7 @@ def build_monthly_pdf(out: Path, data: Dict[str, Any],
                        "value_color": INK})
     if zweite:
         doc.kpi_reihe(zweite[:4])
+    _ohne_vergleich(doc, data, lang)
 
     # ── Energiebilanz des Monats ──
     bilanz = _bilanz_zeilen(data, lang)
@@ -1264,7 +1276,11 @@ def build_monthly_pdf(out: Path, data: Dict[str, Any],
         doc.paare(bilanz, spalten=2)
         doc.hinweis(_bilanz_hinweis(data, lang))
 
-    tage = list(data.get("daily_totals") or [])
+    tage = data.get("daily_totals") or []
+    if isinstance(tage, dict):
+        # day of month -> kWh: list() would draw the day NUMBERS as kWh
+        anzahl = int(data.get("days_in_month") or max(tage, default=0))
+        tage = [float(tage.get(d, 0.0)) for d in range(1, anzahl + 1)]
     if tage and any(v > 0 for v in tage):
         doc.abschnitt(T("sec.day_by_day"), braucht=130)
         doc.stundenprofil(tage, 0.0, -1, 102.0, T("axis.day_of_month"))

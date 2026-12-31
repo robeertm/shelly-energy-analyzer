@@ -2027,7 +2027,8 @@ class BackgroundServiceManager:
         # bekommen. Auf einer Anlage ohne PV und ohne Unterzaehler stimmte die
         # naive Summe zufaellig, deshalb fiel es nie auf.
         # Ab 17.5 fuehrt EINE Engstelle alle drei Berichtsformen:
-        from shelly_analyzer.services.energy_balance import report_consumption
+        from shelly_analyzer.services.energy_balance import measured_hours, report_consumption
+        from shelly_analyzer.services.month_compare import comparable_hours, comparable_windows
 
         feed_in = 0.0
         try:
@@ -2037,7 +2038,9 @@ class BackgroundServiceManager:
             pass
 
         def _rc(a: int, b: int, nur_summe: bool = False):
-            return report_consumption(self.storage.db, self.cfg, a, b,
+            # [a, b): the hourly query includes its upper bound, so the hour
+            # starting at b belongs to the next period.
+            return report_consumption(self.storage.db, self.cfg, a, b - 1,
                                       unit_price=unit_price,
                                       feed_in_tariff=feed_in,
                                       totals_only=nur_summe)
@@ -2049,6 +2052,19 @@ class BackgroundServiceManager:
         total_kwh = rc.total_kwh
         total_prev = rc_prev.total_kwh
         total_same_wd = rc_swd.total_kwh
+
+        # Verglichen wird nur, was in vergleichbarem Umfang gemessen ist —
+        # dieselbe Regel wie auf der Seite. Sonst 0.0 = kein Vergleich, und
+        # der Bericht nennt, womit er nicht vergleichen kann.
+        no_compare: List[str] = []
+        if not comparable_windows(self.storage.db, self.cfg,
+                                  (y_start, y_end), (db_start, y_start)):
+            total_prev = 0.0
+            no_compare.append("prev_day")
+        if not comparable_windows(self.storage.db, self.cfg,
+                                  (y_start, y_end), (sw_start, sw_end)):
+            total_same_wd = 0.0
+            no_compare.append("same_wd")
 
         # Das Stundenprofil kommt aus derselben Rechnung wie die Gesamtmenge —
         # sonst widersprechen sich Kopfzahl und Diagramm.
@@ -2077,7 +2093,7 @@ class BackgroundServiceManager:
                     pass
             peak_w = 0.0
             peak_hour = -1
-            hdf = self._query_device_hourly(_key, y_start, y_end)
+            hdf = self._query_device_hourly(_key, y_start, y_end - 1)
             if hdf is not None and not hdf.empty and "avg_power_w" in hdf.columns:
                 for _, row in hdf.iterrows():
                     try:
@@ -2094,9 +2110,15 @@ class BackgroundServiceManager:
             if kwh <= 0:
                 continue
             name = namen.get(_key, _key)
+            # Je Geraet dieselbe Regel: ein spaeter dazugekommener Zaehler hat
+            # auch dann keinen Vortag, wenn das Haus einen hat.
+            messstunden = len(rc.hours_by_key.get(_key) or {})
             dev_data.append({
                 "name": name, "kwh": kwh,
-                "prev": float(rc_prev.kwh_by_key.get(_key, 0.0)),
+                "prev": (float(rc_prev.kwh_by_key.get(_key, 0.0))
+                         if "prev_day" not in no_compare and comparable_hours(
+                             messstunden, len(rc_prev.hours_by_key.get(_key) or {}))
+                         else 0.0),
                 "same_wd": float(rc_swd.kwh_by_key.get(_key, 0.0)),
                 # Jeder Kreis wird bepreist wie seine Kachel im Kosten-Tab:
                 # Mieter voll, Eigner nur der netzbediente Anteil.
@@ -2128,7 +2150,7 @@ class BackgroundServiceManager:
         # `total_kwh * unit_price` hat auf Erzeugung und auf Doppelzaehler
         # vollen Verbrauchstarif berechnet.
         total_cost = rc.total_cost
-        prev_total_cost = rc_prev.total_cost
+        prev_total_cost = 0.0 if "prev_day" in no_compare else rc_prev.total_cost
 
         # Peak hour + top-3 hours (consumption, not power)
         hours_sorted = sorted(enumerate(hourly_total), key=lambda x: -x[1])
@@ -2170,7 +2192,7 @@ class BackgroundServiceManager:
                         if _m == _m and _m > 0:
                             _avg = _m
                         _imap = {int(h): float(v) for h, v in zip(_dfi["hour_ts"], _civ.fillna(_avg))}
-                    _r = compute_co2(self.storage.db, self.cfg, y_start, y_end,
+                    _r = compute_co2(self.storage.db, self.cfg, y_start, y_end - 1,
                                      intensity_by_hour=_imap, default_intensity=_avg)
                     if _r.load_kwh > 0:
                         co2_kg = _r.property_kg
@@ -2226,13 +2248,26 @@ class BackgroundServiceManager:
                 tag = yesterday - timedelta(days=zurueck)
                 t0 = int(tag.replace(hour=0, minute=0, second=0,
                                      microsecond=0).timestamp())
+                # Ein Tag ohne jede Messung ist kein Tag mit 0 kWh.
+                if not any(measured_hours(self.storage.db, self.cfg,
+                                          t0, t0 + 86400).values()):
+                    continue
                 summe = _rc(t0, t0 + 86400, nur_summe=True).total_kwh
                 last7.append((tag.strftime("%a"), round(summe, 2)))
-            if last7:
-                avg7_kwh = sum(v for _, v in last7) / len(last7)
+            t7 = int((yesterday - timedelta(days=6)).replace(
+                hour=0, minute=0, second=0, microsecond=0).timestamp())
             t30 = int((yesterday - timedelta(days=29)).replace(
                 hour=0, minute=0, second=0, microsecond=0).timestamp())
-            avg30_kwh = _rc(t30, y_end, nur_summe=True).total_kwh / 30.0
+            if last7 and comparable_windows(self.storage.db, self.cfg,
+                                            (y_start, y_end), (t7, y_end), per=7):
+                avg7_kwh = sum(v for _, v in last7) / len(last7)
+            else:
+                no_compare.append("avg7")
+            if comparable_windows(self.storage.db, self.cfg,
+                                  (y_start, y_end), (t30, y_end), per=30):
+                avg30_kwh = _rc(t30, y_end, nur_summe=True).total_kwh / 30.0
+            else:
+                no_compare.append("avg30")
         except Exception:
             logger.exception("longer-term averages failed")
 
@@ -2253,6 +2288,7 @@ class BackgroundServiceManager:
             "total_prev": total_prev,
             "prev_total_cost": prev_total_cost,
             "total_same_wd": total_same_wd,
+            "no_compare": no_compare,
             "dev_data": dev_data,
             "hourly_total": hourly_total,
             "hourly_per_device": hourly_per_device,
@@ -2453,6 +2489,7 @@ class BackgroundServiceManager:
         # Dieselbe Engstelle wie im Tagesbericht — siehe dort, warum die Summe
         # ueber alle Geraete falsch war.
         from shelly_analyzer.services.energy_balance import report_consumption
+        from shelly_analyzer.services.month_compare import comparable_hours, comparable_windows
 
         feed_in = 0.0
         try:
@@ -2462,7 +2499,9 @@ class BackgroundServiceManager:
             pass
 
         def _rc(a: int, b: int, nur_summe: bool = False):
-            return report_consumption(self.storage.db, self.cfg, a, b,
+            # [a, b): the hourly query includes its upper bound, so the hour
+            # starting at b belongs to the next period.
+            return report_consumption(self.storage.db, self.cfg, a, b - 1,
                                       unit_price=unit_price,
                                       feed_in_tariff=feed_in,
                                       totals_only=nur_summe)
@@ -2471,6 +2510,12 @@ class BackgroundServiceManager:
         rc_prev = _rc(ps_ts, ms_ts, nur_summe=True)
         total_kwh = rc.total_kwh
         total_prev = rc_prev.total_kwh
+        # Dieselbe Regel wie im Tagesbericht und auf der Seite.
+        no_compare: List[str] = []
+        if not comparable_windows(self.storage.db, self.cfg,
+                                  (ms_ts, me_ts), (ps_ts, ms_ts)):
+            total_prev = 0.0
+            no_compare.append("prev_month")
 
         namen = {str(getattr(d, "key", "")): (getattr(d, "name", "")
                                               or str(getattr(d, "key", "")))
@@ -2481,7 +2526,11 @@ class BackgroundServiceManager:
                 continue
             dev_data.append({
                 "name": namen.get(_key, _key), "kwh": kwh,
-                "prev": float(rc_prev.kwh_by_key.get(_key, 0.0)),
+                "prev": (float(rc_prev.kwh_by_key.get(_key, 0.0))
+                         if not no_compare and comparable_hours(
+                             len(rc.hours_by_key.get(_key) or {}),
+                             len(rc_prev.hours_by_key.get(_key) or {}))
+                         else 0.0),
                 "cost": rc.cost_for(_key, kwh), "share_pct": 0.0, "delta_pct": None,
                 "role": "tenant" if _key in rc.tenant_keys else "owner",
             })
@@ -2511,7 +2560,7 @@ class BackgroundServiceManager:
                 dd["delta_pct"] = ((dd["kwh"] - dd["prev"]) / dd["prev"]) * 100
 
         total_cost = rc.total_cost
-        prev_total_cost = rc_prev.total_cost
+        prev_total_cost = 0.0 if no_compare else rc_prev.total_cost
         avg_daily = total_kwh / days_in_month if days_in_month else 0.0
         avg_daily_cost = avg_daily * unit_price
 
@@ -2572,7 +2621,7 @@ class BackgroundServiceManager:
                     _imap = {int(h): float(v) for h, v in zip(_dfi["hour_ts"], _civ) if v == v and v > 0}
                     if _imap:
                         _avg = sum(_imap.values()) / len(_imap)
-                _r = compute_co2(self.storage.db, self.cfg, ms_ts, me_ts,
+                _r = compute_co2(self.storage.db, self.cfg, ms_ts, me_ts - 1,
                                  intensity_by_hour=_imap, default_intensity=_avg)
                 if _r.load_kwh > 0:
                     co2_kg = _r.property_kg
@@ -2596,6 +2645,7 @@ class BackgroundServiceManager:
             "total_cost": total_cost,
             "total_prev": total_prev,
             "prev_total_cost": prev_total_cost,
+            "no_compare": no_compare,
             "dev_data": dev_data,
             "daily_totals": daily_totals,
             "weekday_avgs": weekday_avgs,

@@ -119,26 +119,20 @@ class RuleBasedAdvisor:
     def _consumption_tips(self, db, cfg) -> List[Tip]:
         tips = []
         try:
-            now = int(time.time())
-            # Compare last 30 days vs. previous 30 days
-            recent_start = now - 30 * 86400
-            prev_start = now - 60 * 86400
+            from shelly_analyzer.services.month_compare import _window_figures, comparable
 
-            recent_kwh = 0.0
-            prev_kwh = 0.0
-
-            for dev in cfg.devices:
-                if getattr(dev, 'kind', 'em') != 'em':
-                    continue
-                try:
-                    df_recent = db.query_hourly(dev.key, recent_start, now)
-                    df_prev = db.query_hourly(dev.key, prev_start, recent_start)
-                    if df_recent is not None and not df_recent.empty:
-                        recent_kwh += float(df_recent["kwh"].sum())
-                    if df_prev is not None and not df_prev.empty:
-                        prev_kwh += float(df_prev["kwh"].sum())
-                except Exception:
-                    pass
+            # Last 30 days against the 30 before, in full hours. The same figures
+            # and the same rule as the month card: no comparison (and no cost)
+            # unless both periods are measured to a comparable extent.
+            end = int(time.time()) // 3600 * 3600
+            mid, start = end - 30 * 86400, end - 60 * 86400
+            recent, prev = (_window_figures(db, cfg, a, b - 1, unit_price=0.0,
+                                            feed_in=0.0, intensity_for=None)
+                            for a, b in ((mid, end), (start, mid)))
+            if not comparable(recent, prev, "consumption_kwh"):
+                return tips
+            recent_kwh = recent["consumption_kwh"] or 0.0
+            prev_kwh = prev["consumption_kwh"] or 0.0
 
             if prev_kwh > 0 and recent_kwh > 0:
                 change_pct = ((recent_kwh - prev_kwh) / prev_kwh) * 100

@@ -6774,7 +6774,6 @@ function renderMonthCompare(d, box) {{
     return Number(v).toLocaleString(lang, {{minimumFractionDigits: L[2], maximumFractionDigits: L[2]}}) + '\u202f' + L[1];
   }}
   function delta(v, row) {{
-    if (v == null) return '<span style="color:var(--muted)">\u2013</span>';
     const arrow = v > 0 ? '\u25b2' : v < 0 ? '\u25bc' : '\u25b6';
     const good = v === 0 ? null : ((v < 0) === !!row.lower_is_better);
     const col = good === null ? 'var(--muted)' : good ? '#16a34a' : '#dc2626';
@@ -6789,13 +6788,18 @@ function renderMonthCompare(d, box) {{
     '<th style="text-align:right;padding:6px 4px">' + esc(monthName(W.current, false)) + '</th>' +
     '<th style="text-align:right;padding:6px 4px">' + esc(monthName(W.previous_month, false)) + '</th>' +
     '<th style="text-align:right;padding:6px 4px">' + esc(monthName(W.previous_year, true)) + '</th></tr></thead><tbody>';
+  // No earlier figure: one dash, not a second one for the missing change below it.
+  function cell(v, dv, row) {{
+    return '<div>' + val(v, row.metric) + '</div>' +
+      (dv == null ? '' : '<div style="font-size:11px">' + delta(dv, row) + '</div>');
+  }}
   d.rows.forEach(function(row) {{
     const L = labels[row.metric];
     const pc = 'padding:6px 4px;word-break:break-word;';
     h += '<tr><td style="' + pc + '">' + esc(L[0]) + '</td>' +
       '<td style="text-align:right;font-weight:700;' + pc + '">' + val(row.current, row.metric) + '</td>' +
-      '<td style="text-align:right;' + pc + '"><div>' + val(row.previous_month, row.metric) + '</div><div style="font-size:11px">' + delta(row.delta_prev_month, row) + '</div></td>' +
-      '<td style="text-align:right;' + pc + '"><div>' + val(row.previous_year, row.metric) + '</div><div style="font-size:11px">' + delta(row.delta_prev_year, row) + '</div></td></tr>';
+      '<td style="text-align:right;' + pc + '">' + cell(row.previous_month, row.delta_prev_month, row) + '</td>' +
+      '<td style="text-align:right;' + pc + '">' + cell(row.previous_year, row.delta_prev_year, row) + '</td></tr>';
   }});
   h += '</tbody></table></div>';
   box.innerHTML = h;

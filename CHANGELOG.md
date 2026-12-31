@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **PDF reports and advisor: no comparison against a half-recorded period.** The daily and monthly report (PDF, text and e-mail) and the advisor's "consumption rising/falling" tip now use the same rule as the month card: an earlier period, and any amount derived from it, is only shown when both periods hold at least 90 % of each other's measured hours, per meter as well as for the house. The PDF names the periods it cannot compare with; the advisor stays silent. The advisor now counts the same consumers as the Costs tab, so sub-meters are no longer counted twice. The 7-day chart leaves out days without any measurement instead of drawing 0 kWh.
+- **Reports counted one hour too many.** A day or month also included the first hour of the following one.
+- **Monthly report, "Day by day" chart** drew the day numbers instead of the kWh of each day.
+- **Month card:** without an earlier figure a cell shows one dash, not two.
+- **E-mail report layout:** headings, labels and chart captions follow the app language (all nine), and long values fit their boxes.
+
 ## 17.20.0
 
 ### Added
