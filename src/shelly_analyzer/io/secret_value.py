@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import secrets
+import stat
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,32 @@ def _read(path: Path) -> str:
     return value if len(value) >= _MIN_LEN else ""
 
 
+_warned: set[str] = set()
+
+
+def owner_only(path: Path) -> None:
+    """Take the access of everybody but the owner away from *path*.
+
+    Checked on the finished file: some network shares ignore the permissions a
+    file is created with and only accept them afterwards. Stricter permissions
+    stay. When it cannot be done the app goes on and says so once."""
+    if os.name != "posix":
+        return
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+        if not mode & 0o177:
+            return
+        os.chmod(path, (mode & 0o600) or 0o600)
+        if not stat.S_IMODE(path.stat().st_mode) & 0o077:
+            return
+        why = "the file system ignores permissions"
+    except OSError as e:
+        why = str(e)
+    if str(path) not in _warned:
+        _warned.add(str(path))
+        logger.warning("%s holds secrets and may be readable by other users of this machine (%s)", path, why)
+
+
 def session_secret(path: Path) -> str:
     """The key that signs this installation's login cookies.
 
@@ -57,11 +84,7 @@ def session_secret(path: Path) -> str:
         logger.warning("%s is shorter than %d characters and is ignored", SESSION_SECRET_ENV, _MIN_LEN)
     found = _read(path)
     if found:
-        try:
-            if path.stat().st_mode & 0o077:
-                os.chmod(path, 0o600)
-        except OSError:
-            pass
+        owner_only(path)
         return found
     value = secrets.token_hex(32)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(4)}")
@@ -73,6 +96,7 @@ def session_secret(path: Path) -> str:
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, path)
+        owner_only(path)
     except OSError as e:
         logger.warning("Session secret cannot be stored (%s): logins end with the next restart", e)
     finally:

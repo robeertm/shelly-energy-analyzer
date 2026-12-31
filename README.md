@@ -754,6 +754,10 @@ Without a login, only these stay readable, because home-screen widgets and Prome
 
 The charge-log link (`/api/v1/ev/`) has a key of its own that opens nothing else. If the app can be reached from outside your network and these readings must stay private too, block `/api/widget` and `/metrics` in the proxy in front of it.
 
+The log carries no tokens, keys or passwords. **Home Assistant add-on:** before 17.22.0 its log listed the options including tokens and API keys, so renew them (access token, weather, ENTSO-E, EIA, Home Assistant) after the update if anybody else can read old logs or you have shared one.
+
+`config.json` holds these secrets in plain text; the app keeps it readable for its own user only.
+
 ### 🤖 AI Energy Advisor
 - **Rule-based tips** from standby analysis, spot price spreads, consumption trends, and weather data
 - Optional **LLM enrichment** via Ollama (local), OpenAI, or Anthropic API for natural language summaries

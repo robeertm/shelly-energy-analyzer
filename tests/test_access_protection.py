@@ -379,7 +379,7 @@ def test_config_file_is_replaced_whole_or_not_at_all(tmp_path, monkeypatch):
     write_config_text(f, "new")
     assert f.read_text() == "new"
     if os.name == "posix":
-        assert stat.S_IMODE(f.stat().st_mode) == 0o640
+        assert stat.S_IMODE(f.stat().st_mode) == 0o600
     # a single file mounted into a container cannot be replaced
     monkeypatch.setattr(os, "replace", lambda *a: (_ for _ in ()).throw(OSError("busy")))
     write_config_text(f, "in place")

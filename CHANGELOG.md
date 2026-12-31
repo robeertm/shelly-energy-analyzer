@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+
+- **No tokens, keys or passwords in the log.** Error messages of failed requests contained the full address and with it the key (notification bot, weather, ENTSO-E, EIA, webhook); a failed request to a page opened with `?t=<token>` put the access token into the access log. They now read `***` in the console, the log file and the log tab, and in the error text of the test buttons in the settings.
+- **Home Assistant add-on:** the start log listed the options and the finished configuration and hid only fields named `password`; tokens and API keys were readable. It now states only which of them are set. Old add-on logs still contain them: renew the keys if anybody else could read those logs.
+- **`config.json` is readable by its owner only.** Existing files are corrected at the start and on every save; stricter permissions and the owner of the file stay as they are. A program that reads the file under another user name no longer can.
+- The key file of the login session gets its permissions again after it is in place: some network shares ignore them when a file is created.
+
 ## 17.21.0
 
 ### Security

@@ -175,6 +175,8 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
+    from shelly_analyzer.io import log_redact
+    log_redact.install()
     logger = logging.getLogger("shelly_analyzer")
 
     from pathlib import Path

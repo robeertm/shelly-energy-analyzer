@@ -7,6 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from shelly_analyzer.io.log_redact import RedactingFormatter
+
 
 _CONFIGURED = False
 _LOG_PATH: Optional[Path] = None
@@ -55,7 +57,7 @@ def setup_logging(base_dir: Optional[Path] = None, level: int = logging.INFO) ->
     logger = logging.getLogger()
     logger.setLevel(level)
 
-    fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+    fmt = RedactingFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
 
     # Use TimedRotatingFileHandler: rotate at midnight, keep 30 backups
     fh = logging.handlers.TimedRotatingFileHandler(

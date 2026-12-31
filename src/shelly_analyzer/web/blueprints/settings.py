@@ -14,6 +14,7 @@ from shelly_analyzer.i18n import t as _t
 from shelly_analyzer.io.config import (
     CONFIG_LOCK, AppConfig, config_to_dict, load_config, write_config_text,
 )
+from shelly_analyzer.io.log_redact import redact
 from shelly_analyzer.io.secret_mask import mask_secrets, restore_masked
 from shelly_analyzer.web import auth
 from shelly_analyzer.web.config_write import config_write
@@ -277,7 +278,7 @@ def test_telegram():
         else:
             return jsonify({"ok": False, "error": f"Telegram API: {resp.status_code} {resp.text[:200]}"})
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)})
+        return jsonify({"ok": False, "error": redact(e)})
 
 
 @bp.route("/api/settings/test-mqtt", methods=["POST"])
@@ -297,7 +298,7 @@ def test_mqtt():
         client.disconnect()
         return jsonify({"ok": True, "message": "MQTT connection successful"})
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)})
+        return jsonify({"ok": False, "error": redact(e)})
 
 
 @bp.route("/api/settings/test-pv_source", methods=["POST"])
@@ -315,7 +316,7 @@ def test_pv_source():
     try:
         res = state.on_action("pv_source_test", params) if getattr(state, "on_action", None) else {"ok": False, "error": "not available"}
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)})
+        return jsonify({"ok": False, "error": redact(e)})
     if not res.get("ok"):
         return jsonify({"ok": False, "error": res.get("error") or "no data"})
 
@@ -355,7 +356,7 @@ def test_influxdb():
         else:
             return jsonify({"ok": False, "error": f"InfluxDB: {resp.status_code}"})
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)})
+        return jsonify({"ok": False, "error": redact(e)})
 
 
 @bp.route("/api/settings/tou-urdb-import", methods=["POST"])
@@ -375,7 +376,7 @@ def tou_urdb_import():
     try:
         label = parse_rate_label(rate_text)
     except ValueError as e:
-        return jsonify({"ok": False, "code": "bad_rate", "error": str(e)})
+        return jsonify({"ok": False, "code": "bad_rate", "error": redact(e)})
     if not label:
         return jsonify({"ok": False, "code": "no_rate", "error": "No URDB rate given"})
     try:
@@ -385,7 +386,7 @@ def tou_urdb_import():
                                        urdb_api_key=api_key, urdb_location=location)
             apply_config(state, new_cfg)
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)})
+        return jsonify({"ok": False, "error": redact(e)})
     p, t = new_cfg.pricing, new_cfg.tou
     tou_txt = f"TOU on, {len(t.rates)} windows" if t.enabled else "one price all day, TOU off"
     msg = (f"{rate.get('utility', '')} - {rate.get('name', '')}: {p.electricity_price_eur_per_kwh:.5f}/kWh, "
@@ -422,7 +423,7 @@ def tou_urdb_search():
     try:
         rates = search_rates(location, api_key, lat, lon)
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e)})
+        return jsonify({"ok": False, "error": redact(e)})
     return jsonify({"ok": True, "rates": rates})
 
 

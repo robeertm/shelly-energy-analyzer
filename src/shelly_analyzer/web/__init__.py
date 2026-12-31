@@ -11,6 +11,8 @@ from typing import Any, Dict, Optional
 from flask import Flask
 
 from shelly_analyzer.io.config import AppConfig, load_config
+from shelly_analyzer.io.log_redact import RedactingFormatter
+from shelly_analyzer.io.secret_value import owner_only
 from shelly_analyzer.web.base_path import (
     IngressPathMiddleware, inject_base_path, script_tag, stylesheet_tag,
 )
@@ -87,7 +89,7 @@ def _install_web_log_handler() -> None:
         if isinstance(h, _WebLogHandler):
             return
     h = _WebLogHandler()
-    h.setFormatter(logging.Formatter("%(message)s"))
+    h.setFormatter(RedactingFormatter(logging.Formatter("%(message)s")))
     h.setLevel(logging.INFO)
     root.addHandler(h)
 
@@ -547,6 +549,7 @@ def create_app(config_path: Optional[str] = None) -> Flask:
 
     # Load config
     cfg = load_config(str(cfg_path))
+    owner_only(cfg_path)  # written by an older version: readable by everybody
 
     # Initialize storage
     storage = Storage(base_dir=out_dir / "data")

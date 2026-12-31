@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from shelly_analyzer import __version__
+from shelly_analyzer.io import log_redact
+from shelly_analyzer.io.secret_value import owner_only
 
 
 def is_addon() -> bool:
@@ -1355,6 +1357,7 @@ def load_config(path: Optional[Path] = None) -> AppConfig:
         return cfg
 
     raw_original = _load_json(path)
+    log_redact.remember(raw_original)
     raw = _migrate_legacy(raw_original)
 
     # Read the UI language up front: the device loop below needs it, and the
@@ -2319,32 +2322,40 @@ def write_config_text(path: Path, text: str, check: Optional[Callable[[Path], An
     between sees the old file or the new one, never half of one.
 
     *check* gets the finished temporary file; when it raises, the old file stays.
-    The file keeps its permissions (it holds passwords). Where the file cannot be
-    replaced (a single file mounted into a container) it is written in place."""
+    The file holds passwords: only its owner may read it, stricter permissions
+    stay, and the owner stays the same when the app runs as root. Where the file
+    cannot be replaced (a single file mounted into a container) it is written in
+    place."""
     path = Path(os.path.realpath(path))
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
     try:
-        mode: Optional[int] = stat.S_IMODE(path.stat().st_mode)
+        old: Optional[os.stat_result] = path.stat()
     except OSError:
-        mode = None
+        old = None
+    mode = ((stat.S_IMODE(old.st_mode) & 0o600) or 0o600) if old else 0o600
     try:
         with CONFIG_LOCK:
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600 if mode is not None else 0o666)
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.write(text)
                 fh.flush()
                 os.fsync(fh.fileno())
             if check is not None:
                 check(tmp)
-            if mode is not None:
+            if old and os.name == "posix" and os.geteuid() == 0:
                 try:
-                    os.chmod(tmp, mode)
+                    os.chown(tmp, old.st_uid, old.st_gid)
                 except OSError:
                     pass
+            try:
+                os.chmod(tmp, mode)
+            except OSError:
+                pass
             try:
                 os.replace(tmp, path)
             except OSError:
                 path.write_text(tmp.read_text(encoding="utf-8"), encoding="utf-8")
+            owner_only(path)
     finally:
         try:
             tmp.unlink()
@@ -2354,7 +2365,9 @@ def write_config_text(path: Path, text: str, check: Optional[Callable[[Path], An
 
 def save_config(cfg: AppConfig, path: Optional[Path] = None) -> Path:
     path = Path(path) if path else default_config_path()
-    write_config_text(path, json.dumps(config_to_dict(cfg), indent=2, ensure_ascii=False) + "\n")
+    data = config_to_dict(cfg)
+    log_redact.remember(data)
+    write_config_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return path
 
 
