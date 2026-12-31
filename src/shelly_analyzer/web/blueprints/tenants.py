@@ -7,6 +7,8 @@ from typing import Any, Dict
 
 from flask import Blueprint, current_app, jsonify, request
 
+from shelly_analyzer.web.config_write import config_write
+
 logger = logging.getLogger(__name__)
 
 bp = Blueprint("tenants", __name__)
@@ -48,6 +50,7 @@ def list_tenants():
 
 
 @bp.route("/api/tenants", methods=["PUT"])
+@config_write
 def update_tenants():
     """Replace the tenant config (list + common keys + settings)."""
     state = _get_state()

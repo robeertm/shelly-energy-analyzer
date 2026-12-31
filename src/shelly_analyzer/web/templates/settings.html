@@ -408,7 +408,7 @@ const SECTIONS = [
     {key:"ui.live_web_enabled", label:"Web dashboard active", type:"checkbox"},
     {key:"ui.live_web_port", label:"Port", type:"number"},
     {key:"ui.live_web_refresh_seconds", label:"Refresh (s)", type:"number", step:"0.1"},
-    {key:"ui.live_web_token", label:"Access token", type:"password", hint:"Empty = no login required"},
+    {key:"ui.live_web_token", label:"Access token", type:"password", hint:"Empty = no login required. Applies at once, everyone else has to sign in again. The widget (/w, /api/widget) and /metrics stay readable without a login."},
     {key:"ui.widget_domain", label:"Widget domain", type:"text", hint:"For iOS widget"},
     {key:"ui.widget_devices", label:"Widget devices", type:"text", hint:"Comma-separated"},
   ]},

@@ -11,6 +11,7 @@ from typing import Any, Dict, List
 from flask import Blueprint, current_app, jsonify, request
 
 from shelly_analyzer.io.config import (
+    CONFIG_LOCK,
     AppConfig,
     CompensationEntry,
     DeviceConfig,
@@ -25,6 +26,8 @@ from shelly_analyzer.web.blueprints.api_state import (
     host_changed_at,
     reading_is_stale,
 )
+
+from shelly_analyzer.web.config_write import config_write
 
 logger = logging.getLogger(__name__)
 
@@ -169,10 +172,6 @@ def add_device():
     if not name:
         name = key
 
-    # Check duplicate key
-    if any(d.key == key for d in state.cfg.devices):
-        return jsonify({"ok": False, "error": f"Device key '{key}' already exists"}), 409
-
     new_device = DeviceConfig(
         key=key, name=name, host=host, em_id=em_id,
         kind=kind, gen=gen, model=model, phases=phases,
@@ -180,28 +179,33 @@ def add_device():
         username=username, password=password,
     )
 
-    # Add to config and save
-    new_devices = list(state.cfg.devices) + [new_device]
-    new_cfg = replace(state.cfg, devices=new_devices)
-    cfg_path = getattr(state, "_cfg_path", None) or Path("config.json")
-    save_config(new_cfg, cfg_path)
-    state.cfg = new_cfg
-    state.reload_config(new_cfg)
-    # Restart background services (live poller etc.) so the new device list
-    # takes effect – otherwise newly added devices stay "offline" until a
-    # full app restart.
-    try:
-        bg = getattr(state, "_bg", None)
-        if bg is not None:
-            bg.reload(new_cfg)
-    except Exception as e:
-        logger.warning("Background reload after device change failed: %s", e)
+    # Add to config and save (the probe above may take seconds, so the lock
+    # starts here and the duplicate check runs on the config of this moment)
+    with CONFIG_LOCK:
+        if any(d.key == key for d in state.cfg.devices):
+            return jsonify({"ok": False, "error": f"Device key '{key}' already exists"}), 409
+        new_devices = list(state.cfg.devices) + [new_device]
+        new_cfg = replace(state.cfg, devices=new_devices)
+        cfg_path = getattr(state, "_cfg_path", None) or Path("config.json")
+        save_config(new_cfg, cfg_path)
+        state.cfg = new_cfg
+        state.reload_config(new_cfg)
+        # Restart background services (live poller etc.) so the new device list
+        # takes effect – otherwise newly added devices stay "offline" until a
+        # full app restart.
+        try:
+            bg = getattr(state, "_bg", None)
+            if bg is not None:
+                bg.reload(new_cfg)
+        except Exception as e:
+            logger.warning("Background reload after device change failed: %s", e)
 
     logger.info("Device added: %s (%s)", key, host)
     return jsonify({"ok": True, "device": {"key": key, "name": name, "host": host, "kind": kind}})
 
 
 @bp.route("/api/devices/<key>", methods=["PUT"])
+@config_write
 def update_device(key: str):
     """Update a device's settings."""
     state = _get_state()
@@ -291,6 +295,7 @@ def update_device(key: str):
 
 
 @bp.route("/api/devices/<key>", methods=["DELETE"])
+@config_write
 def delete_device(key: str):
     """Remove a device."""
     state = _get_state()
@@ -473,6 +478,7 @@ def supported_devices():
 
 # ── Measurement compensation ───────────────────────────────────────────────
 
+@config_write
 def _comp_save_reload(state, new_cfg) -> None:
     cfg_path = getattr(state, "_cfg_path", None) or Path("config.json")
     save_config(new_cfg, cfg_path)
@@ -523,6 +529,7 @@ def get_compensation():
 
 
 @bp.route("/api/compensation/set", methods=["POST"])
+@config_write
 def set_compensation_manual():
     state = _get_state()
     body = request.get_json(silent=True) or {}
@@ -538,6 +545,7 @@ def set_compensation_manual():
 
 
 @bp.route("/api/compensation/calibrate", methods=["POST"])
+@config_write
 def calibrate_compensation():
     """Compute a compensation % from a meter comparison and apply it.
     Body: target ('global'|device_key), start, end (epoch or ISO), meter_start,
@@ -648,6 +656,7 @@ def get_compensation_history():
 
 
 @bp.route("/api/compensation/history", methods=["POST"])
+@config_write
 def add_compensation_history():
     """Add a calibration entry.
     Body: {device, effective_from (epoch|ISO), percent, note?,
@@ -750,6 +759,7 @@ def add_compensation_history():
 
 
 @bp.route("/api/compensation/history", methods=["DELETE"])
+@config_write
 def delete_compensation_history():
     """Delete one entry by ``effective_from_ts``.
     Body or query: {device, effective_from_ts}."""
@@ -919,6 +929,7 @@ def list_meters():
 
 
 @bp.route("/api/meters", methods=["POST"])
+@config_write
 def upsert_meter():
     """Add or update a main meter. Body: {id?, name, serial?}. Without id a new
     one is created (id derived from the name, uniquified)."""
@@ -952,6 +963,7 @@ def upsert_meter():
 
 
 @bp.route("/api/meters/<mid>", methods=["DELETE"])
+@config_write
 def delete_meter(mid: str):
     """Remove a main meter and detach any device that pointed at it (parent → '')."""
     state = _get_state()
@@ -966,6 +978,7 @@ def delete_meter(mid: str):
 
 
 @bp.route("/api/compensation/calibrate_meter", methods=["POST"])
+@config_write
 def calibrate_meter():
     """Calibrate a main meter against the SUM of its direct measured (``em``)
     children. Body: {meter_id, start, end, meter_start, meter_end,
@@ -1169,6 +1182,7 @@ def _recompute_meter_from_readings(state, meter_id):
 
 
 @bp.route("/api/meters/<mid>/reading", methods=["POST"])
+@config_write
 def add_meter_reading(mid):
     """Add (or replace at the same ts) a hand-read meter value, then recompute.
     Body: {ts, kwh, export_kwh?}. ``kwh`` = import register (OBIS 1.8.0 / Bezug);
@@ -1214,6 +1228,7 @@ def add_meter_reading(mid):
 
 
 @bp.route("/api/meters/<mid>/reading/<ts>", methods=["DELETE"])
+@config_write
 def delete_meter_reading(mid, ts):
     """Remove a reading by timestamp and recompute the cascade."""
     state = _get_state()

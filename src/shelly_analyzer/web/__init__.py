@@ -12,7 +12,7 @@ from flask import Flask
 
 from shelly_analyzer.io.config import AppConfig, load_config
 from shelly_analyzer.web.base_path import (
-    IngressPathMiddleware, inject_base_path, prefixed, script_tag, stylesheet_tag,
+    IngressPathMiddleware, inject_base_path, script_tag, stylesheet_tag,
 )
 from shelly_analyzer.io.storage import Storage
 from shelly_analyzer.i18n import get_lang_map, normalize_lang, t as _t
@@ -572,7 +572,6 @@ def create_app(config_path: Optional[str] = None) -> Flask:
         template_folder=str(Path(__file__).parent / "templates"),
         static_folder=str(Path(__file__).parent / "static"),
     )
-    app.config["SECRET_KEY"] = "shelly-energy-analyzer"
     # Behind Home Assistant ingress (or any prefixing proxy): X-Ingress-Path
     # becomes SCRIPT_NAME so Flask's own redirects carry the prefix.
     app.wsgi_app = IngressPathMiddleware(app.wsgi_app)  # type: ignore[method-assign]
@@ -580,81 +579,9 @@ def create_app(config_path: Optional[str] = None) -> Flask:
     # Store state in app extensions
     app.extensions["state"] = state
 
-    # ── Authentication ─────────────────────────────────────────────────
-    token = str(getattr(cfg.ui, "live_web_token", "") or "").strip()
-    if token:
-        from functools import wraps
-        from urllib.parse import quote
-        from flask import request as flask_request, abort, session, redirect, url_for
-
-        @app.before_request
-        def _check_auth():
-            # Public endpoints (no auth required)
-            public = {"/api/widget", "/widget.js", "/metrics", "/static/plotly.min.js",
-                      "/w", "/widget-manifest.json", "/widget-icon.svg",
-                      "/manifest.webmanifest", "/sw.js", "/favicon.ico", "/apple-touch-icon.png"}
-            path = flask_request.path
-            if path in public or path.startswith("/static/") or path.startswith("/app-icons/"):
-                return None
-            # Login page
-            if path == "/login":
-                return None
-            # The charge-log link has a key of its own. It opens /api/v1/ev/*
-            # and nothing else, and — deliberately — no session cookie is set
-            # from it: a program that may read the charge log must not end up
-            # holding a logged-in browser session for the whole installation.
-            if path.startswith("/api/v1/ev"):
-                from shelly_analyzer.services.ev_link import token_ok
-                link = (flask_request.headers.get("X-EV-Link-Token")
-                        or flask_request.headers.get("X-API-Key")
-                        or flask_request.args.get("link_token") or "")
-                if token_ok(state.cfg, link):
-                    return None
-            # Check token in query param, header, or session
-            t = (flask_request.args.get("t")
-                 or flask_request.headers.get("X-API-Key")
-                 or session.get("auth_token"))
-            if t == token:
-                session["auth_token"] = token
-                return None
-            # Not authenticated — show login for pages, 401 for API
-            if path.startswith("/api/"):
-                abort(401)
-            return redirect(prefixed(f"/login?next={quote(path, safe='/')}"))
-
-        @app.route("/login", methods=["GET", "POST"])
-        def login():
-            from flask import request as req
-            if req.method == "POST":
-                t = req.form.get("token", "").strip()
-                if t == token:
-                    session["auth_token"] = token
-                    next_url = req.args.get("next", "/")
-                    # ``next`` is an app path (prefix already stripped): put the
-                    # prefix back; anything that is not a plain path goes home.
-                    if not next_url.startswith("/") or next_url.startswith("//"):
-                        next_url = "/"
-                    return redirect(prefixed(next_url))
-                return _login_html(error="Invalid token"), 403
-            return _login_html()
-
-        def _login_html(error: str = "") -> str:
-            err_div = f'<div style="color:#ff6b6b;margin:8px 0">{error}</div>' if error else ""
-            return inject_base_path(_inject_pwa(f"""<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Login – Shelly Energy Analyzer</title>
-<link rel="icon" data-sea-href="/widget-icon.svg" type="image/svg+xml">
-<style>body{{font-family:-apple-system,system-ui,sans-serif;background:#0b0f14;color:#e8eef6;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0}}
-.card{{background:#121821;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:24px;max-width:400px;width:90%}}
-input{{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.04);color:#e8eef6;font-size:16px;margin:8px 0}}
-button{{width:100%;padding:10px;border-radius:12px;border:none;background:#6aa7ff;color:#fff;font-size:16px;cursor:pointer;margin-top:8px}}</style></head>
-<body><div class="card"><h2 style="margin:0 0 12px">Shelly Energy Analyzer</h2>
-{err_div}<form method="post"><input name="token" type="password" placeholder="Token" autofocus>
-<button type="submit">Login</button></form></div></body></html>""", banner=False), "/login")
-
-        logger.info("Authentication enabled (token required)")
-    else:
-        logger.info("Authentication disabled (no token configured)")
+    # Access protection: registered always, decides per request (web/auth.py)
+    from shelly_analyzer.web import auth
+    auth.install(app, out_dir / "data")
 
     # Pre-render HTML pages (same approach as webdash.py — render once at startup)
     state._dashboard_html = _render_dashboard_html(state)

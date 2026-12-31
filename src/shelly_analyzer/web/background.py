@@ -3565,15 +3565,22 @@ class BackgroundServiceManager:
         """Write last-sent dates to config so they survive restarts."""
         try:
             from dataclasses import replace as _replace
-            from shelly_analyzer.io.config import save_config
-            new_ui = _replace(
-                self.cfg.ui,
-                telegram_daily_summary_last_sent=self._summary_last_daily,
-                telegram_monthly_summary_last_sent=self._summary_last_monthly,
-            )
-            new_cfg = _replace(self.cfg, ui=new_ui)
-            cfg_path = self.out_dir / "config.json"
-            save_config(new_cfg, cfg_path)
-            self.cfg = new_cfg
+            from shelly_analyzer.io.config import CONFIG_LOCK, save_config
+            # The web app's config is the one the user edits: build on it and
+            # hand the result back, or a save made at the same moment is lost.
+            state = getattr(self, "_state", None)
+            with CONFIG_LOCK:
+                base = state.cfg if state is not None else self.cfg
+                new_ui = _replace(
+                    base.ui,
+                    telegram_daily_summary_last_sent=self._summary_last_daily,
+                    telegram_monthly_summary_last_sent=self._summary_last_monthly,
+                )
+                new_cfg = _replace(base, ui=new_ui)
+                cfg_path = getattr(state, "_cfg_path", None) or self.out_dir / "config.json"
+                save_config(new_cfg, cfg_path)
+                self.cfg = new_cfg
+                if state is not None:
+                    state.cfg = new_cfg
         except Exception as e:
             logger.debug("Failed to persist summary dates: %s", e)

@@ -32,13 +32,14 @@ def api_run():
             try:
                 import dataclasses
                 from shelly_analyzer.i18n import normalize_lang
-                from shelly_analyzer.io.config import save_config
+                from shelly_analyzer.io.config import CONFIG_LOCK, save_config
                 lang = normalize_lang(lang)
-                new_ui = dataclasses.replace(state.cfg.ui, language=lang)
-                new_cfg = dataclasses.replace(state.cfg, ui=new_ui)
-                save_config(new_cfg, getattr(state, "_cfg_path", None))
-                state.reload_config(new_cfg)
-                state.set_language(lang)
+                with CONFIG_LOCK:
+                    new_ui = dataclasses.replace(state.cfg.ui, language=lang)
+                    new_cfg = dataclasses.replace(state.cfg, ui=new_ui)
+                    save_config(new_cfg, getattr(state, "_cfg_path", None))
+                    state.reload_config(new_cfg)
+                    state.set_language(lang)
             except Exception as e:
                 return jsonify({"ok": False, "error": f"Failed to persist language: {e}"}), 500
             return jsonify({"ok": True, "language": lang})

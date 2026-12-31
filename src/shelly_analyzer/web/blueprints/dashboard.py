@@ -6,6 +6,7 @@ from pathlib import Path
 from flask import Blueprint, Response, current_app, request
 
 from shelly_analyzer.web.base_path import inject_base_path, prefixed
+from shelly_analyzer.web.config_write import config_write
 
 bp = Blueprint("dashboard", __name__)
 
@@ -39,15 +40,15 @@ def index():
             # Safety: if config on disk has devices but state lost them (e.g. after
             # a settings save that didn't preserve the devices list), reload first.
             try:
-                from shelly_analyzer.io.config import load_config
+                from shelly_analyzer.io.config import CONFIG_LOCK, load_config
                 cfg_path = getattr(state, "_cfg_path", None)
                 if cfg_path:
-                    from pathlib import Path
-                    fresh = load_config(str(cfg_path))
-                    if fresh.devices:
-                        state.cfg = fresh
-                        state.reload_config(fresh)
-                        devs = list(fresh.devices)
+                    with CONFIG_LOCK:
+                        fresh = load_config(str(cfg_path))
+                        if fresh.devices:
+                            state.cfg = fresh
+                            state.reload_config(fresh)
+                            devs = list(fresh.devices)
             except Exception:
                 pass
             if not devs:
@@ -103,6 +104,7 @@ def settings_page():
 
 
 @bp.route("/api/setup/enable-demo", methods=["POST"])
+@config_write
 def setup_enable_demo():
     """Activate demo mode: add demo devices, enable demo flag, save config, reload."""
     from dataclasses import replace

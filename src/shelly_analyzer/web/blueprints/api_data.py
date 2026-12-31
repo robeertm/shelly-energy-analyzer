@@ -439,7 +439,7 @@ def api_v1_ev(subpath=""):
         payload = ev_link.handle(
             subpath, _get_qs_params(), state.cfg, state.on_action, _ver,
             # The key is checked in the service as well as in the auth guard:
-            # an installation without a web token has no guard at all.
+            # without a web token the guard lets every request through.
             presented_token=(request.headers.get("X-EV-Link-Token")
                              or request.headers.get("X-API-Key")
                              or request.args.get("link_token") or ""))

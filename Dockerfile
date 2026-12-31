@@ -87,9 +87,9 @@ VOLUME ["/data"]
 WORKDIR /data
 EXPOSE 8765
 
-# 🔑 The check asks the app's own version endpoint — it does no work and needs
-# no database read.
+# 🔑 The check asks for the app manifest: it needs no database read and, unlike
+# everything under /api/, no login when an access token is set.
 HEALTHCHECK --interval=60s --timeout=5s --start-period=60s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8765/api/version || exit 1
+    CMD curl -fsS -o /dev/null http://127.0.0.1:8765/manifest.webmanifest || exit 1
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

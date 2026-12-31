@@ -6,6 +6,8 @@ from typing import Any, Dict
 
 from flask import Blueprint, current_app, jsonify, request
 
+from shelly_analyzer.web.config_write import config_write
+
 logger = logging.getLogger(__name__)
 
 bp = Blueprint("sync", __name__)
@@ -244,6 +246,7 @@ def list_schedules():
 
 
 @bp.route("/api/schedules", methods=["POST"])
+@config_write
 def create_schedule():
     """Create a new schedule."""
     state = _get_state()
@@ -276,6 +279,7 @@ def create_schedule():
 
 
 @bp.route("/api/schedules/<schedule_id>", methods=["DELETE"])
+@config_write
 def delete_schedule(schedule_id: str):
     """Delete a schedule."""
     state = _get_state()

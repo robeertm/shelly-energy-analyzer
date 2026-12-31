@@ -31,6 +31,8 @@ import secrets
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+from shelly_analyzer.io.secret_value import same_secret
+
 _log = logging.getLogger(__name__)
 
 # What the link may be asked for at once. A car app backfilling its history
@@ -75,7 +77,7 @@ def token_ok(cfg, presented: str) -> bool:
         return False
     if not bool(getattr(cfg.ev_charging, "link_enabled", False)):
         return False
-    return secrets.compare_digest(want, got)
+    return same_secret(want, got)
 
 
 def _device_name(cfg, key: str) -> str:
@@ -310,8 +312,8 @@ def handle(route: str, params: Dict[str, str], cfg,
     """Route ``/api/v1/ev/<route>``. Unknown routes are an error, not a guess.
 
     🔴 The switch and the key are enforced HERE, not only in the web layer's
-    auth guard. An installation with no web token registers no guard at all —
-    everything is open — and the link would then answer whether or not anybody
+    auth guard. On an installation with no web token the guard lets everything
+    through, and the link would then answer whether or not anybody
     had switched it on. A switch that changes nothing is worse than no switch:
     it is a promise the program does not keep. So the link asks for its own key
     on every installation, however the rest of the app is protected.

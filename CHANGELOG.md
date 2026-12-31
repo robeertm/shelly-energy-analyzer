@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- **The access token now protects the app from the moment it is saved.** Setting, changing or removing it in Settings > Web server took effect only after a restart. It now applies at once to every session and every key: whoever changes the token stays signed in, everyone else has to sign in again. Affects 16.2.0 to 17.20.1. If you set or changed the token and have not restarted since, update or restart.
+- **Login cookie.** It is signed with a random key made once per installation (`data/runtime/session_secret`, readable by the owner only; `SEA_SESSION_SECRET` overrides it) and no longer contains the token. `HttpOnly`, `SameSite=Lax`, and `Secure` when the page is opened over HTTPS, also behind a proxy. Everyone has to sign in once after this update.
+- Every address asks for the login unless it is on a short, tested list; the charge-log key opens `/api/v1/ev/` only; the page after the login is always one of the app's own.
+
+### Added
+
+- The API accepts the access token as `Authorization: Bearer ...`, as the README and the OpenAPI description already said.
+
+### Changed
+
+- The login page follows the app language (all nine) and has larger fields. An open page goes to the login when the token was changed elsewhere, instead of standing still.
+- An access token made of blanks only is refused with a message.
+- README and settings now say that the widget (`/w`, `/widget.js`, `/api/widget`) and `/metrics` can be read without a login.
+- The container health check uses an address that needs no login, so a container with an access token no longer counts as unhealthy.
+
+### Fixed
+
+- **Settings saved at the same moment no longer overwrite each other**, and the config file is replaced in one step, so an interrupted save cannot leave half a file. Content that cannot be loaded is rejected before it is written.
+- Reading the settings no longer writes a temporary copy of the configuration to the system's temp folder.
+
 ## 17.20.1
 
 ### Fixed

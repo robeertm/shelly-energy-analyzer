@@ -346,7 +346,7 @@ _I18N: Dict[str, Dict[str, str]] = {
         'settings.hint.spot_price.primary_api': 'Nur relevant für EU-Zonen; US- und AU-Zonen nutzen EIA bzw. AEMO automatisch',
         'settings.hint.spot_price.tariff_type': 'Spiegelt die Einstellung aus Preise & Tarif',
         'settings.hint.ui.email_recipients': 'Komma-separiert',
-        'settings.hint.ui.live_web_token': 'Leer = kein Login nötig',
+        "settings.hint.ui.live_web_token": "Leer = kein Login nötig. Gilt sofort, alle anderen müssen sich neu anmelden. Widget (/w, /api/widget) und /metrics bleiben ohne Login lesbar.",
         'settings.hint.ui.widget_devices': 'Komma-separiert',
         'settings.hint.ui.widget_domain': 'Für iOS Widget',
         'settings.opts.advisor.llm_provider.anthropic': 'Anthropic',
@@ -2568,7 +2568,7 @@ _I18N: Dict[str, Dict[str, str]] = {
         'settings.hint.spot_price.primary_api': 'Only relevant for EU zones; US and AU zones auto-use EIA / AEMO',
         'settings.hint.spot_price.tariff_type': 'Mirrors the setting from Pricing & Tariff',
         'settings.hint.ui.email_recipients': 'Comma-separated',
-        'settings.hint.ui.live_web_token': 'Empty = no login required',
+        "settings.hint.ui.live_web_token": "Empty = no login required. Applies at once, everyone else has to sign in again. The widget (/w, /api/widget) and /metrics stay readable without a login.",
         'settings.hint.ui.widget_devices': 'Comma-separated',
         'settings.hint.ui.widget_domain': 'For iOS widget',
         'settings.opts.advisor.llm_provider.anthropic': 'Anthropic',
@@ -21135,7 +21135,7 @@ _I18N.setdefault("es", {}).update({
     "settings.hint.spot_price.primary_api": "Solo relevante para zonas de la UE; las zonas de EE. UU. y AU usan automáticamente EIA / AEMO",
     "settings.hint.spot_price.tariff_type": "Refleja el ajuste de Precios y tarifa",
     "settings.hint.ui.email_recipients": "Separados por comas",
-    "settings.hint.ui.live_web_token": "Vacío = no se requiere inicio de sesión",
+    "settings.hint.ui.live_web_token": "Vacío = no se requiere inicio de sesión. Se aplica al instante; los demás deben volver a iniciar sesión. El widget (/w, /api/widget) y /metrics siguen siendo legibles sin iniciar sesión.",
     "settings.hint.ui.widget_devices": "Separados por comas",
     "settings.hint.ui.widget_domain": "Para el widget de iOS",
     "settings.opts.advisor.llm_provider.anthropic": "Anthropic",
@@ -23304,7 +23304,7 @@ _I18N.setdefault("fr", {}).update({
     "settings.hint.spot_price.primary_api": "Pertinent uniquement pour les zones UE ; les zones US et AU utilisent automatiquement EIA / AEMO",
     "settings.hint.spot_price.tariff_type": "Reprend le réglage de Prix et tarif",
     "settings.hint.ui.email_recipients": "Séparés par des virgules",
-    "settings.hint.ui.live_web_token": "Vide = aucune connexion requise",
+    "settings.hint.ui.live_web_token": "Vide = aucune connexion requise. Effet immédiat, tous les autres doivent se reconnecter. Le widget (/w, /api/widget) et /metrics restent lisibles sans connexion.",
     "settings.hint.ui.widget_devices": "Séparés par des virgules",
     "settings.hint.ui.widget_domain": "Pour le widget iOS",
     "settings.opts.demo.scenario.heatpump": "Pompe à chaleur",
@@ -24410,7 +24410,7 @@ _I18N.setdefault("pt", {}).update({
     "settings.hint.spot_price.primary_api": "Relevante apenas para zonas da UE; as zonas dos EUA e da AU usam automaticamente EIA / AEMO",
     "settings.hint.spot_price.tariff_type": "Reflete a definição de Preços e tarifa",
     "settings.hint.ui.email_recipients": "Separados por vírgulas",
-    "settings.hint.ui.live_web_token": "Vazio = sem necessidade de início de sessão",
+    "settings.hint.ui.live_web_token": "Vazio = sem necessidade de início de sessão. Aplica-se de imediato; todos os outros têm de iniciar sessão novamente. O widget (/w, /api/widget) e /metrics continuam legíveis sem início de sessão.",
     "settings.hint.ui.widget_devices": "Separados por vírgulas",
     "settings.hint.ui.widget_domain": "Para o widget iOS",
     "settings.opts.demo.scenario.heatpump": "Bomba de calor",
@@ -25547,7 +25547,7 @@ _I18N.setdefault("it", {}).update({
     "settings.hint.spot_price.primary_api": "Rilevante solo per le zone UE; le zone USA e AU usano automaticamente EIA / AEMO",
     "settings.hint.spot_price.tariff_type": "Rispecchia l'impostazione di Prezzi e tariffa",
     "settings.hint.ui.email_recipients": "Separati da virgola",
-    "settings.hint.ui.live_web_token": "Vuoto = nessun login richiesto",
+    "settings.hint.ui.live_web_token": "Vuoto = nessun login richiesto. Vale subito, tutti gli altri devono accedere di nuovo. Il widget (/w, /api/widget) e /metrics restano leggibili senza login.",
     "settings.hint.ui.widget_devices": "Separati da virgola",
     "settings.hint.ui.widget_domain": "Per il widget iOS",
     "settings.opts.advisor.llm_provider.ollama": "Ollama (locale)",
@@ -26730,7 +26730,7 @@ _I18N.setdefault("pl", {}).update({
     "settings.hint.spot_price.primary_api": "Dotyczy tylko stref UE; strefy USA i AU automatycznie używają EIA / AEMO",
     "settings.hint.spot_price.tariff_type": "Odzwierciedla ustawienie z sekcji Ceny i taryfa",
     "settings.hint.ui.email_recipients": "Oddzielone przecinkami",
-    "settings.hint.ui.live_web_token": "Puste = logowanie niewymagane",
+    "settings.hint.ui.live_web_token": "Puste = logowanie niewymagane. Działa od razu, wszyscy inni muszą zalogować się ponownie. Widżet (/w, /api/widget) i /metrics pozostają dostępne do odczytu bez logowania.",
     "settings.hint.ui.widget_devices": "Oddzielone przecinkami",
     "settings.hint.ui.widget_domain": "Dla widżetu iOS",
     "settings.opts.advisor.llm_provider.ollama": "Ollama (lokalnie)",
@@ -27926,7 +27926,7 @@ _I18N.setdefault("cs", {}).update({
     "settings.hint.spot_price.primary_api": "Relevantní pouze pro zóny EU; zóny USA a AU automaticky používají EIA / AEMO",
     "settings.hint.spot_price.tariff_type": "Odpovídá nastavení v části Ceny a tarif",
     "settings.hint.ui.email_recipients": "Oddělené čárkou",
-    "settings.hint.ui.live_web_token": "Prázdné = přihlášení není vyžadováno",
+    "settings.hint.ui.live_web_token": "Prázdné = přihlášení není vyžadováno. Platí okamžitě, všichni ostatní se musí znovu přihlásit. Widget (/w, /api/widget) a /metrics zůstávají čitelné bez přihlášení.",
     "settings.hint.ui.widget_devices": "Oddělené čárkou",
     "settings.hint.ui.widget_domain": "Pro widget iOS",
     "settings.opts.advisor.llm_provider.ollama": "Ollama (lokální)",
@@ -29125,7 +29125,7 @@ _I18N.setdefault("ru", {}).update({
     "settings.hint.spot_price.primary_api": "Актуально только для зон ЕС; для зон США и Австралии автоматически используются EIA / AEMO",
     "settings.hint.spot_price.tariff_type": "Отражает настройку из раздела «Цены и тариф»",
     "settings.hint.ui.email_recipients": "Через запятую",
-    "settings.hint.ui.live_web_token": "Пусто = вход не требуется",
+    "settings.hint.ui.live_web_token": "Пусто = вход не требуется. Действует сразу, всем остальным нужно войти заново. Виджет (/w, /api/widget) и /metrics остаются доступны для чтения без входа.",
     "settings.hint.ui.widget_devices": "Через запятую",
     "settings.hint.ui.widget_domain": "Для виджета iOS",
     "settings.opts.advisor.llm_provider.ollama": "Ollama (локально)",
@@ -33408,4 +33408,65 @@ _REPORT_COMPARE_I18N = {
     },
 }
 for _l, _entries in _REPORT_COMPARE_I18N.items():
+    _I18N.setdefault(_l, {}).update(_entries)
+
+
+# Login page and the access token (web/auth.py).
+_LOGIN_I18N = {
+    "en": {
+        "web.login.token": "Access token",
+        "web.login.button": "Sign in",
+        "web.login.wrong": "This access token is not correct.",
+        "settings.web.token_blank": "The access token needs visible characters. Leave the field empty to switch the login off.",
+    },
+    "de": {
+        "web.login.token": "Zugriffs-Token",
+        "web.login.button": "Anmelden",
+        "web.login.wrong": "Dieses Zugriffs-Token ist nicht richtig.",
+        "settings.web.token_blank": "Das Zugriffs-Token braucht sichtbare Zeichen. Zum Abschalten der Anmeldung das Feld leer lassen.",
+    },
+    "es": {
+        "web.login.token": "Token de acceso",
+        "web.login.button": "Iniciar sesión",
+        "web.login.wrong": "Este token de acceso no es correcto.",
+        "settings.web.token_blank": "El token de acceso necesita caracteres visibles. Deja el campo vacío para desactivar el inicio de sesión.",
+    },
+    "fr": {
+        "web.login.token": "Jeton d'accès",
+        "web.login.button": "Se connecter",
+        "web.login.wrong": "Ce jeton d'accès n'est pas correct.",
+        "settings.web.token_blank": "Le jeton d'accès doit contenir des caractères visibles. Laissez le champ vide pour désactiver la connexion.",
+    },
+    "pt": {
+        "web.login.token": "Token de acesso",
+        "web.login.button": "Iniciar sessão",
+        "web.login.wrong": "Este token de acesso não está correto.",
+        "settings.web.token_blank": "O token de acesso precisa de caracteres visíveis. Deixe o campo vazio para desativar o início de sessão.",
+    },
+    "it": {
+        "web.login.token": "Token di accesso",
+        "web.login.button": "Accedi",
+        "web.login.wrong": "Questo token di accesso non è corretto.",
+        "settings.web.token_blank": "Il token di accesso deve contenere caratteri visibili. Lascia il campo vuoto per disattivare il login.",
+    },
+    "pl": {
+        "web.login.token": "Token dostępu",
+        "web.login.button": "Zaloguj się",
+        "web.login.wrong": "Ten token dostępu jest nieprawidłowy.",
+        "settings.web.token_blank": "Token dostępu musi zawierać widoczne znaki. Pozostaw pole puste, aby wyłączyć logowanie.",
+    },
+    "cs": {
+        "web.login.token": "Přístupový token",
+        "web.login.button": "Přihlásit se",
+        "web.login.wrong": "Tento přístupový token není správný.",
+        "settings.web.token_blank": "Přístupový token musí obsahovat viditelné znaky. Chcete-li přihlášení vypnout, nechte pole prázdné.",
+    },
+    "ru": {
+        "web.login.token": "Токен доступа",
+        "web.login.button": "Войти",
+        "web.login.wrong": "Этот токен доступа неверен.",
+        "settings.web.token_blank": "Токен доступа должен содержать видимые символы. Чтобы отключить вход, оставьте поле пустым.",
+    },
+}
+for _l, _entries in _LOGIN_I18N.items():
     _I18N.setdefault(_l, {}).update(_entries)

@@ -261,7 +261,9 @@ def test_login_redirect_and_next_are_prefixed(tmp_path):
     # an off-site "next" never leaves the app
     r = c.post("/login?next=//evil.example/x", data={"token": "s3cret"}, headers={"X-Ingress-Path": pre})
     assert r.headers["Location"].endswith(pre + "/")
-    page = c.get("/login", headers={"X-Ingress-Path": pre}).get_data(as_text=True)
+    # signed in, the login page leads on; a visitor who is not gets the form
+    assert c.get("/login", headers={"X-Ingress-Path": pre}).headers["Location"].endswith(pre + "/")
+    page = c.application.test_client().get("/login", headers={"X-Ingress-Path": pre}).get_data(as_text=True)
     assert "window.SEA_BASE" in page and "data-sea-href" in page
 
 

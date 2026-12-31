@@ -4107,20 +4107,27 @@ class ActionDispatcher:
         # --- Save solar config from web ---
         if action == "save_solar_config":
             try:
-                from shelly_analyzer.io.config import SolarConfig as _SC
                 import dataclasses
-                _old = getattr(self.cfg, "solar", _SC())
-                _new = _SC(
-                    enabled=bool(params.get("enabled", getattr(_old, "enabled", False))),
-                    pv_meter_device_key=str(params.get("pv_meter_device_key", getattr(_old, "pv_meter_device_key", "")) or ""),
-                    grid_meter_device_key=str(params.get("grid_meter_device_key", getattr(_old, "grid_meter_device_key", "")) or ""),
-                    feed_in_tariff_eur_per_kwh=float(params.get("feed_in_tariff", getattr(_old, "feed_in_tariff_eur_per_kwh", 0.082))),
-                    kw_peak=float(params.get("kw_peak", getattr(_old, "kw_peak", 0.0))),
-                    battery_kwh=float(params.get("battery_kwh", getattr(_old, "battery_kwh", 0.0))),
-                    co2_production_kg_per_kwp=float(params.get("co2_production_kg_per_kwp", getattr(_old, "co2_production_kg_per_kwp", 1000.0))),
-                )
-                self.cfg = dataclasses.replace(self.cfg, solar=_new)
-                save_config(self.cfg, self.cfg_path)
+                from shelly_analyzer.io.config import CONFIG_LOCK
+                state = getattr(getattr(self, "_bg", None), "_state", None)
+                with CONFIG_LOCK:
+                    base = state.cfg if state is not None else self.cfg
+                    _old = base.solar
+                    _new = dataclasses.replace(
+                        _old,
+                        enabled=bool(params.get("enabled", _old.enabled)),
+                        pv_meter_device_key=str(params.get("pv_meter_device_key", _old.pv_meter_device_key) or ""),
+                        grid_meter_device_key=str(params.get("grid_meter_device_key", _old.grid_meter_device_key) or ""),
+                        feed_in_tariff_eur_per_kwh=float(params.get("feed_in_tariff", _old.feed_in_tariff_eur_per_kwh)),
+                        kw_peak=float(params.get("kw_peak", _old.kw_peak)),
+                        battery_kwh=float(params.get("battery_kwh", _old.battery_kwh)),
+                        co2_production_kg_per_kwp=float(params.get("co2_production_kg_per_kwp", _old.co2_production_kg_per_kwp)),
+                    )
+                    new_cfg = dataclasses.replace(base, solar=_new)
+                    save_config(new_cfg, self.cfg_path)
+                    self.cfg = new_cfg
+                    if state is not None:
+                        state.reload_config(new_cfg)
                 return {"ok": True}
             except Exception as e:
                 return {"ok": False, "error": str(e)}

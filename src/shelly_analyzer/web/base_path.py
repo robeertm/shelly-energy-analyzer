@@ -49,6 +49,19 @@ _JS = (
     "x.removeAttribute('data-sea-'+a[j]);}}}"
     "if(document.readyState==='loading')"
     "document.addEventListener('DOMContentLoaded',fix);else fix();"
+    # A request answered with "login required" (the token was set or changed
+    # meanwhile) opens the login page; without this an open page would just stop
+    # updating. It asks again first, after this page's own saves (W) are done: the
+    # save that sets the token brings the new login only with its answer.
+    "var F=window.fetch,W=0;if(F&&R!=='/login')window.fetch=function(u,o){"
+    "var w=!!(o&&o.method&&String(o.method).toUpperCase()!=='GET'),n=0;"
+    "function go(){if(w)W++;return F.call(window,u,o).then(function(r){if(w)W--;"
+    "return r.status===401&&r.headers.get('X-SEA-Login')?again(r):r;},"
+    "function(e){if(w)W--;throw e;});}"
+    "function again(r){return new Promise(function(k){setTimeout(k,1000);}).then(function(){"
+    "if(W>0)return again(r);if(n++<2)return go();"
+    "location.href=B+'/login?next='+encodeURIComponent(P.slice(B.length)||'/');return r;});}"
+    "return go();};"
     "})();"
 )
 

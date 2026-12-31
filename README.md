@@ -739,7 +739,20 @@ Browser-based 12-step wizard at `/setup` (auto-redirected on first launch when n
 ### 🔌 REST API v1
 - Formalized API: `/api/v1/devices`, `/api/v1/devices/{key}/samples`, `/api/v1/costs`, `/api/v1/spot_prices`, `/api/v1/co2`, `/api/v1/openapi.json`
 - `/api/v1/ev/info`, `/api/v1/ev/charges`, `/api/v1/ev/curve` — the charge-log link above, behind its own token
-- **Bearer token authentication**, CORS headers, rate limiting
+- With an access token set (see below), every call needs it as `Authorization: Bearer <token>` or `X-API-Key: <token>`
+
+### 🔐 Access token
+Set one under **Settings → Web server → Access token** to require a login. It applies at once: you stay signed in, every other browser and every API client needs the new token. An empty field removes the login.
+
+Without a login, only these stay readable, because home-screen widgets and Prometheus cannot sign in:
+
+| Address | Shows |
+|---|---|
+| `/w`, `/widget.js`, `/widget-manifest.json`, `/api/widget` | the widget: current power, consumption and cost, prices, CO₂, device names |
+| `/metrics` | current readings per device |
+| `/login`, scripts, styles, icons, app manifest | no data |
+
+The charge-log link (`/api/v1/ev/`) has a key of its own that opens nothing else. If the app can be reached from outside your network and these readings must stay private too, block `/api/widget` and `/metrics` in the proxy in front of it.
 
 ### 🤖 AI Energy Advisor
 - **Rule-based tips** from standby analysis, spot price spreads, consumption trends, and weather data

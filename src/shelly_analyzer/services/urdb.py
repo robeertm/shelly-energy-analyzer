@@ -281,10 +281,11 @@ def config_from_rate(cfg: Any, rate: Dict[str, Any], month: int, **urdb_fields: 
 
 def apply_config(state: Any, new_cfg: Any) -> None:
     """Save ``new_cfg`` to the config file and hot-reload it, like a settings save."""
-    from shelly_analyzer.io.config import save_config
-    save_config(new_cfg, getattr(state, "_cfg_path", None) or Path("config.json"))
-    state.cfg = new_cfg
-    state.reload_config(new_cfg)
+    from shelly_analyzer.io.config import CONFIG_LOCK, save_config
+    with CONFIG_LOCK:
+        save_config(new_cfg, getattr(state, "_cfg_path", None) or Path("config.json"))
+        state.cfg = new_cfg
+        state.reload_config(new_cfg)
 
 
 def refresh_once(state: Any, month: Optional[int] = None) -> bool:
@@ -296,10 +297,12 @@ def refresh_once(state: Any, month: Optional[int] = None) -> bool:
         return False
     label = parse_rate_label(tou.urdb_rate)
     rate = fetch_rate(label, tou.urdb_api_key)
-    new_cfg = config_from_rate(state.cfg, rate, month or date.today().month)
-    if new_cfg.tou == state.cfg.tou and new_cfg.pricing == state.cfg.pricing:
-        return False
-    apply_config(state, new_cfg)
+    from shelly_analyzer.io.config import CONFIG_LOCK
+    with CONFIG_LOCK:  # built on the config of this moment, not of before the download
+        new_cfg = config_from_rate(state.cfg, rate, month or date.today().month)
+        if new_cfg.tou == state.cfg.tou and new_cfg.pricing == state.cfg.pricing:
+            return False
+        apply_config(state, new_cfg)
     logger.info("URDB rate applied: %s - %s (%.5f/kWh, %d TOU windows)",
                 rate.get("utility", "?"), rate.get("name", "?"),
                 new_cfg.pricing.electricity_price_eur_per_kwh, len(new_cfg.tou.rates))

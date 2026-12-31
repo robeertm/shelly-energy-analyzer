@@ -10,8 +10,13 @@ from typing import Any, Dict
 
 from flask import Blueprint, current_app, jsonify, request
 
-from shelly_analyzer.io.config import AppConfig, load_config, save_config
+from shelly_analyzer.i18n import t as _t
+from shelly_analyzer.io.config import (
+    CONFIG_LOCK, AppConfig, config_to_dict, load_config, write_config_text,
+)
 from shelly_analyzer.io.secret_mask import mask_secrets, restore_masked
+from shelly_analyzer.web import auth
+from shelly_analyzer.web.config_write import config_write
 
 logger = logging.getLogger(__name__)
 
@@ -23,19 +28,8 @@ def _get_state():
 
 
 def _cfg_to_json(cfg: AppConfig) -> Dict[str, Any]:
-    """Serialize AppConfig to a JSON-safe dict using save_config's format."""
-    # save_config writes to file — we need the dict. Read the raw JSON back.
-    import tempfile
-    tmp = Path(tempfile.mktemp(suffix=".json"))
-    try:
-        save_config(cfg, tmp)
-        raw = json.loads(tmp.read_text(encoding="utf-8"))
-        return raw
-    finally:
-        try:
-            tmp.unlink()
-        except Exception:
-            pass
+    """The config as plain JSON data, in the format of the config file."""
+    return json.loads(json.dumps(config_to_dict(cfg), ensure_ascii=False))
 
 
 @bp.route("/api/zones", methods=["GET"])
@@ -129,6 +123,7 @@ def get_settings():
 
 
 @bp.route("/api/settings", methods=["PUT"])
+@config_write
 def put_settings():
     """Update config from JSON. Accepts partial updates (merged with current)."""
     state = _get_state()
@@ -139,6 +134,15 @@ def put_settings():
 
     if not isinstance(updates, dict):
         return jsonify({"ok": False, "error": "expected JSON object"}), 400
+
+    # The access token: blanks are refused instead of quietly switching the
+    # protection off; only an empty text removes it.
+    ui_new = updates.get("ui", {})
+    if not isinstance(ui_new, dict):
+        return jsonify({"ok": False, "error": "'ui' must be a JSON object"}), 400
+    token_new = ui_new.get("live_web_token", "")
+    if token_new != "" and not auth.usable_token(token_new):
+        return jsonify({"ok": False, "error": _t(state.lang, "settings.web.token_blank")}), 400
 
     try:
         # Get current config as dict
@@ -167,6 +171,10 @@ def put_settings():
         # "***" never overwrites a stored secret - any masked field, nested
         # or inside a list. An empty string still deletes on purpose.
         restore_masked(current, stored)
+        if token_new and not current["ui"]["live_web_token"]:
+            # The placeholder "***" typed as a token, with none stored.
+            return jsonify({"ok": False, "error": _t(state.lang, "settings.web.token_blank")}), 400
+        token_changed = str(current["ui"]["live_web_token"]).strip() != str(stored["ui"]["live_web_token"]).strip()
 
         # Turning the charge-log link on without a key would leave it shut and
         # say nothing about why (an empty token never matches). So the switch
@@ -186,14 +194,18 @@ def put_settings():
 
         # Write merged config to file
         cfg_path = getattr(state, "_cfg_path", None) or Path("config.json")
-        Path(cfg_path).write_text(
-            json.dumps(current, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
+        # (checked first: content that cannot be loaded never replaces the file)
+        write_config_text(Path(cfg_path), json.dumps(current, ensure_ascii=False, indent=2),
+                          check=load_config)
 
         # Reload config
         new_cfg = load_config(str(cfg_path))
         state.cfg = new_cfg
+        if token_changed:
+            # In force from here on. Whoever set it stays signed in, in this
+            # browser session; every other session has to log in again.
+            auth.sign_in()
+            logger.info("Access protection: %s", "token set or changed" if auth.current_token() else "switched off")
         state.reload_config(new_cfg)
 
         # Language change is handled OUT-OF-BAND from reload_config so
@@ -368,9 +380,10 @@ def tou_urdb_import():
         return jsonify({"ok": False, "code": "no_rate", "error": "No URDB rate given"})
     try:
         rate = fetch_rate(label, api_key)
-        new_cfg = config_from_rate(state.cfg, rate, date.today().month, urdb_rate=label,
-                                   urdb_api_key=api_key, urdb_location=location)
-        apply_config(state, new_cfg)
+        with CONFIG_LOCK:
+            new_cfg = config_from_rate(state.cfg, rate, date.today().month, urdb_rate=label,
+                                       urdb_api_key=api_key, urdb_location=location)
+            apply_config(state, new_cfg)
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)})
     p, t = new_cfg.pricing, new_cfg.tou

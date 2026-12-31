@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+import stat
+import threading
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from shelly_analyzer import __version__
 
@@ -2303,9 +2306,61 @@ def reconcile_meter_child_scalars(cfg: "AppConfig") -> "tuple[AppConfig, bool]":
     return _replace(cfg, devices=new_devices), True
 
 
+# One lock for every read-change-write of the configuration in this process.
+# Hold it from reading ``state.cfg`` until the new config is saved and active:
+# two saves at the same moment would otherwise both start from the old state and
+# the second one would silently undo the first. Re-entrant, so a function that
+# holds it may call another one that takes it.
+CONFIG_LOCK = threading.RLock()
+
+
+def write_config_text(path: Path, text: str, check: Optional[Callable[[Path], Any]] = None) -> None:
+    """Replace the config file in one step: a crash, a full disk or a reader in
+    between sees the old file or the new one, never half of one.
+
+    *check* gets the finished temporary file; when it raises, the old file stays.
+    The file keeps its permissions (it holds passwords). Where the file cannot be
+    replaced (a single file mounted into a container) it is written in place."""
+    path = Path(os.path.realpath(path))
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:8]}.tmp")
+    try:
+        mode: Optional[int] = stat.S_IMODE(path.stat().st_mode)
+    except OSError:
+        mode = None
+    try:
+        with CONFIG_LOCK:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600 if mode is not None else 0o666)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(text)
+                fh.flush()
+                os.fsync(fh.fileno())
+            if check is not None:
+                check(tmp)
+            if mode is not None:
+                try:
+                    os.chmod(tmp, mode)
+                except OSError:
+                    pass
+            try:
+                os.replace(tmp, path)
+            except OSError:
+                path.write_text(tmp.read_text(encoding="utf-8"), encoding="utf-8")
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
 def save_config(cfg: AppConfig, path: Optional[Path] = None) -> Path:
     path = Path(path) if path else default_config_path()
-    obj = {
+    write_config_text(path, json.dumps(config_to_dict(cfg), indent=2, ensure_ascii=False) + "\n")
+    return path
+
+
+def config_to_dict(cfg: AppConfig) -> Dict[str, Any]:
+    """The configuration as the JSON object that is stored in ``config.json``."""
+    return {
         "version": cfg.version,
         "devices": [
             {
@@ -2854,5 +2909,3 @@ def save_config(cfg: AppConfig, path: Optional[Path] = None) -> Path:
             ],
         },
     }
-    path.write_text(json.dumps(obj, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return path

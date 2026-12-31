@@ -9,6 +9,7 @@ from typing import Any, Dict, List
 from flask import Blueprint, current_app, jsonify, request
 
 from shelly_analyzer.io.config import AlertRule, save_config
+from shelly_analyzer.web.config_write import config_write
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ def list_alerts():
 
 
 @bp.route("/api/alerts", methods=["POST"])
+@config_write
 def create_alert():
     state = _get_state()
     try:
@@ -74,6 +76,7 @@ def create_alert():
 
 
 @bp.route("/api/alerts/<rule_id>", methods=["PUT"])
+@config_write
 def update_alert(rule_id: str):
     state = _get_state()
     try:
@@ -107,6 +110,7 @@ def update_alert(rule_id: str):
 
 
 @bp.route("/api/alerts/<rule_id>", methods=["DELETE"])
+@config_write
 def delete_alert(rule_id: str):
     state = _get_state()
     rules = [r for r in (state.cfg.alerts or []) if r.rule_id != rule_id]
