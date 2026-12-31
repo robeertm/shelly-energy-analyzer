@@ -23,6 +23,13 @@
 
 - **Settings saved at the same moment no longer overwrite each other**, and the config file is replaced in one step, so an interrupted save cannot leave half a file. Content that cannot be loaded is rejected before it is written.
 - Reading the settings no longer writes a temporary copy of the configuration to the system's temp folder.
+- **Advisor in the app language.** Titles, texts, numbers and the summary of the optional language model follow the language of the app (all nine) instead of being English.
+- **Advisor: the standby tip appears.** Its call failed unseen, so the tip never came. It counts each meter once, never the grid or PV meter, and calculates with the price incl. VAT.
+- **Goals: no goal from a half-recorded week or month.** The automatic goal is made only of periods measured in full, by the rule of the month card. Without one the page says so instead of showing an invented 100 or 300 kWh.
+- **Goals: "on track" instead of "goal reached".** A running week or month is compared with the part of the goal that is due by now; the saved kWh and euros follow the same rule. On a Monday morning the whole week used to count as saved.
+- **Goals count each meter once.** With a grid meter its reading was added to the circuits behind it. The first hour of the next period is no longer counted.
+- **Goals, 30-day chart:** the name of the target line was cut off after two letters; it now stands on the chart with its kWh.
+- **Badges:** "10 % less than last week" compares the same stretch of both weeks; the quiet-night and peak badges need measured data.
 
 ## 17.20.1
 

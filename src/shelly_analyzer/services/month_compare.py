@@ -134,6 +134,17 @@ def comparable_windows(db, cfg, cur: Tuple[int, int], base: Tuple[int, int], *,
                       "consumption_kwh")
 
 
+def fully_measured(db, cfg, start_ts: int, end_ts: int, source: str = "circuits") -> bool:
+    """Whether ``[start_ts, end_ts)`` may stand for a whole period of its length.
+
+    ``source`` names the series the figure is made of (:func:`measured_hours`).
+    """
+    from shelly_analyzer.services.energy_balance import measured_hours
+
+    return comparable_hours(measured_hours(db, cfg, start_ts, end_ts)[source],
+                            round((end_ts - start_ts) / 3600))
+
+
 def compute_month_compare(db, cfg, now: datetime, *, unit_price: float,
                           feed_in: float = 0.0,
                           intensity_for: Optional[Callable] = None) -> Dict[str, Any]:

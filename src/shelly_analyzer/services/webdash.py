@@ -5528,6 +5528,7 @@ var _INSIGHT_PROVIDERS = [
       var tgt = Number(g.daily_target_kwh || 0); if (!tgt) return null;
       var streak = (g.streak || {{}}).current_days;
       var mg = g.monthly_goal || {{}};
+      if (!mg.target_kwh) return null;   // no goal: no percentage of one
       var pct = Number(mg.progress_pct || 0);
       return {{ icon: '🏆', label: t('insight.goals.label', 'Monthly goal'),
                value: pct.nf(0) + '\u202f%',
@@ -13280,11 +13281,12 @@ _loadLsSettings();
     html += '<div class="card">';
     html += '<div style="display:flex;justify-content:space-between;align-items:center">';
     html += '<div class="card-title">\U0001f4c5 ' + t('web.goals.weekly', 'Weekly goal') + '</div>';
-    html += '<span style="font-size:18px">' + (wg.achieved ? '\u2705' : '\u23f3') + '</span></div>';
-    html += '<div style="font-size:22px;font-weight:700;margin:6px 0">' + (wg.actual_kwh||0).nf(1) + ' <span style="font-size:14px;color:var(--muted)">/ ' + (wg.target_kwh||0).nf(1) + '\u202fkWh</span></div>';
+    html += '<span style="font-size:18px">' + (!wg.target_kwh ? '' : wg.achieved ? '\u2705' : '\u23f3') + '</span></div>';
+    html += '<div style="font-size:22px;font-weight:700;margin:6px 0">' + (wg.actual_kwh||0).nf(1) + ' <span style="font-size:14px;color:var(--muted)">' + (wg.target_kwh ? '/ ' + wg.target_kwh.nf(1) + '\u202f' : '') + 'kWh</span></div>';
     html += _glBar(wg.progress_pct||0, 10);
     html += '<div style="font-size:11px;color:var(--muted);margin-top:4px">';
-    if (wg.achieved) html += '\u2705 ' + t('web.goals.achieved', 'Goal reached!') + ' \u2013 ' + (wg.remaining_kwh||0).nf(1) + '\u202fkWh ' + t('web.goals.saved', 'saved');
+    if (!wg.target_kwh) html += esc(t('web.goals.none_week', 'No goal yet: it needs one week measured in full. You can also enter your own in the settings.'));
+    else if (wg.achieved) html += '\u2705 ' + t('web.goals.achieved', 'On track') + ' \u2013 ' + (wg.saved_kwh||0).nf(1) + '\u202fkWh ' + t('web.goals.saved', 'saved');
     else if ((wg.actual_kwh||0) > (wg.target_kwh||0) && (wg.target_kwh||0) > 0) html += '\u26a0\ufe0f ' + t('web.goals.exceeded', 'Over the goal by {{v}} kWh', {{v: ((wg.actual_kwh||0) - (wg.target_kwh||0)).nf(1)}});
     else html += '\u23f3 ' + t('web.goals.remaining', 'Noch') + ' ' + (wg.remaining_kwh||0).nf(1) + '\u202fkWh ' + t('web.goals.to_go', 'to go');
     html += '</div></div>';
@@ -13292,11 +13294,12 @@ _loadLsSettings();
     html += '<div class="card">';
     html += '<div style="display:flex;justify-content:space-between;align-items:center">';
     html += '<div class="card-title">\U0001f4c6 ' + t('web.goals.monthly', 'Monthly goal') + '</div>';
-    html += '<span style="font-size:18px">' + (mg.achieved ? '\u2705' : '\u23f3') + '</span></div>';
-    html += '<div style="font-size:22px;font-weight:700;margin:6px 0">' + (mg.actual_kwh||0).nf(1) + ' <span style="font-size:14px;color:var(--muted)">/ ' + (mg.target_kwh||0).nf(1) + '\u202fkWh</span></div>';
+    html += '<span style="font-size:18px">' + (!mg.target_kwh ? '' : mg.achieved ? '\u2705' : '\u23f3') + '</span></div>';
+    html += '<div style="font-size:22px;font-weight:700;margin:6px 0">' + (mg.actual_kwh||0).nf(1) + ' <span style="font-size:14px;color:var(--muted)">' + (mg.target_kwh ? '/ ' + mg.target_kwh.nf(1) + '\u202f' : '') + 'kWh</span></div>';
     html += _glBar(mg.progress_pct||0, 10);
     html += '<div style="font-size:11px;color:var(--muted);margin-top:4px">';
-    if (mg.achieved) html += '\u2705 ' + t('web.goals.achieved', 'Goal reached!') + ' \u2013 ' + (mg.remaining_kwh||0).nf(1) + '\u202fkWh ' + t('web.goals.saved', 'saved');
+    if (!mg.target_kwh) html += esc(t('web.goals.none_month', 'No goal yet: it needs one month measured in full. You can also enter your own in the settings.'));
+    else if (mg.achieved) html += '\u2705 ' + t('web.goals.achieved', 'On track') + ' \u2013 ' + (mg.saved_kwh||0).nf(1) + '\u202fkWh ' + t('web.goals.saved', 'saved');
     else if ((mg.actual_kwh||0) > (mg.target_kwh||0) && (mg.target_kwh||0) > 0) html += '\u26a0\ufe0f ' + t('web.goals.exceeded', 'Over the goal by {{v}} kWh', {{v: ((mg.actual_kwh||0) - (mg.target_kwh||0)).nf(1)}});
     else html += '\u23f3 ' + t('web.goals.remaining', 'Noch') + ' ' + (mg.remaining_kwh||0).nf(1) + '\u202fkWh ' + t('web.goals.to_go', 'to go');
     html += '</div></div>';
@@ -13411,8 +13414,6 @@ _loadLsSettings();
       ctx.strokeStyle = '#4caf50'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 3]);
       ctx.beginPath(); ctx.moveTo(pad.left, ty); ctx.lineTo(pad.left + cW, ty); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = '#4caf50'; ctx.textAlign = 'left'; ctx.font = '9px sans-serif';
-      ctx.fillText(t('web.goals.target', 'Target') + ' ' + target.nf(1), pad.left + cW + 2, ty + 3);
     }}
 
     // Bars
@@ -13422,6 +13423,14 @@ _loadLsSettings();
       ctx.fillStyle = d.under ? 'rgba(76,175,80,0.7)' : (d.kwh > 0 ? 'rgba(229,57,53,0.6)' : 'rgba(150,150,150,0.2)');
       ctx.fillRect(x, pad.top + cH - bh, barW, bh);
     }});
+    // The name of the line stands on the bars, at its right end (beside the chart there is no room for it).
+    if (target > 0) {{
+      var txt = t('web.goals.target', 'Target') + ' ' + target.nf(1) + '\u202fkWh';
+      ctx.font = '600 10px sans-serif'; ctx.textAlign = 'right';
+      var tw = ctx.measureText(txt).width + 10, lx = pad.left + cW, ly = ty - 18 < pad.top ? ty + 3 : ty - 18;
+      ctx.fillStyle = '#2e7d32'; ctx.fillRect(lx - tw, ly, tw, 15);
+      ctx.fillStyle = '#fff'; ctx.fillText(txt, lx - 5, ly + 11);
+    }}
 
     // X-axis
     ctx.fillStyle = muted; ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
@@ -13456,8 +13465,7 @@ _loadLsSettings();
     weekly.forEach(function(w, i) {{
       var x = pad.left + (cW * (i + 0.5) / n) - barW / 2;
       var bh = cH * (w.kwh / maxK);
-      var under = w.kwh <= w.target;
-      ctx.fillStyle = under ? 'rgba(76,175,80,0.7)' : 'rgba(229,57,53,0.6)';
+      ctx.fillStyle = !w.target ? 'rgba(120,144,156,0.6)' : w.kwh <= w.target ? 'rgba(76,175,80,0.7)' : 'rgba(229,57,53,0.6)';
       ctx.fillRect(x, pad.top + cH - bh, barW, bh);
       // Target marker
       if (w.target > 0) {{

@@ -1,8 +1,9 @@
 from __future__ import annotations
+import datetime
 import logging
 import time
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from dataclasses import dataclass
+from typing import Dict, List, Optional
 
 _log = logging.getLogger(__name__)
 
@@ -23,13 +24,14 @@ class Badge:
 class GoalStatus:
     goal_id: str
     period: str  # "weekly" | "monthly"
-    target_kwh: float
+    target_kwh: Optional[float]  # None: no goal, no past period to make one of
     actual_kwh: float
     progress_pct: float
     achieved: bool
     period_start: int
     period_end: int
     remaining_kwh: float = 0.0
+    saved_kwh: float = 0.0  # below the part of the goal that is due by now
 
 
 @dataclass
@@ -54,85 +56,90 @@ BADGE_DEFS = [
 ]
 
 
+def _today() -> datetime.date:
+    return datetime.date.fromtimestamp(time.time())
+
+
+def _midnight(day: datetime.date) -> int:
+    return int(datetime.datetime.combine(day, datetime.time.min).timestamp())
+
+
+def _consumer_keys(cfg) -> List[str]:
+    if cfg is None:
+        return []
+    from shelly_analyzer.services.energy_balance import consumer_keys
+    return consumer_keys(cfg)
+
+
+def goal_keys(cfg) -> List[str]:
+    """What the goals count: the consumers, each meter once, as everywhere else
+    in the app. A house with nothing but its grid meter: that one."""
+    return _consumer_keys(cfg) or [d.key for d in cfg.devices if getattr(d, "kind", "em") == "em"]
+
+
 class GoalsEngine:
     """Manage consumption goals, badges, and streaks."""
 
+    def __init__(self, cfg=None):
+        self.cfg = cfg
+
     def check_weekly_goal(self, db, device_keys: List[str], target_kwh: float = 0) -> GoalStatus:
-        """Check progress toward weekly consumption goal."""
-        now = int(time.time())
-        # Current week: Monday 00:00 to next Monday 00:00
-        import datetime
-        today = datetime.date.today()
-        monday = today - datetime.timedelta(days=today.weekday())
-        week_start = int(datetime.datetime.combine(monday, datetime.time.min).timestamp())
-        week_end = week_start + 7 * 86400
+        """This week, Monday to Monday, against the goal.
 
-        actual_kwh = self._sum_kwh(db, device_keys, week_start, min(now, week_end))
-
-        # Auto-calculate target from last 4 weeks average * 0.9
+        Without a goal of its own: 90 % of the average of the last four weeks,
+        of those that were measured in full. None of them: no goal.
+        """
+        monday = _today() - datetime.timedelta(days=_today().weekday())
+        start, end = _midnight(monday), _midnight(monday + datetime.timedelta(days=7))
         if target_kwh <= 0:
-            prev_kwh = []
-            for w in range(1, 5):
-                ws = week_start - w * 7 * 86400
-                we = ws + 7 * 86400
-                wk = self._sum_kwh(db, device_keys, ws, we)
-                if wk > 0:
-                    prev_kwh.append(wk)
-            target_kwh = (sum(prev_kwh) / len(prev_kwh) * 0.9) if prev_kwh else 100.0
-
-        progress = (actual_kwh / target_kwh * 100) if target_kwh > 0 else 0
-
-        return GoalStatus(
-            goal_id=f"weekly_{monday.isoformat()}",
-            period="weekly",
-            target_kwh=round(target_kwh, 1),
-            actual_kwh=round(actual_kwh, 1),
-            progress_pct=round(min(progress, 200), 1),
-            achieved=actual_kwh <= target_kwh,
-            period_start=week_start,
-            period_end=week_end,
-            remaining_kwh=round(max(0, target_kwh - actual_kwh), 1),
-        )
+            weeks = [self._full_period(db, device_keys, _midnight(monday - datetime.timedelta(days=7 * w)),
+                                       _midnight(monday - datetime.timedelta(days=7 * (w - 1))))
+                     for w in range(1, 5)]
+            weeks = [k for k in weeks if k]
+            target_kwh = sum(weeks) / len(weeks) * 0.9 if weeks else 0
+        return self._status(db, device_keys, f"weekly_{monday.isoformat()}", "weekly", start, end, target_kwh)
 
     def check_monthly_goal(self, db, device_keys: List[str], target_kwh: float = 0) -> GoalStatus:
-        """Check progress toward monthly consumption goal."""
-        import datetime
-        now = int(time.time())
-        today = datetime.date.today()
-        month_start_dt = today.replace(day=1)
-        month_start = int(datetime.datetime.combine(month_start_dt, datetime.time.min).timestamp())
-
-        # Next month start
-        if today.month == 12:
-            next_month = datetime.date(today.year + 1, 1, 1)
-        else:
-            next_month = datetime.date(today.year, today.month + 1, 1)
-        month_end = int(datetime.datetime.combine(next_month, datetime.time.min).timestamp())
-
-        actual_kwh = self._sum_kwh(db, device_keys, month_start, min(now, month_end))
-
+        """This month against the goal; without one of its own, 90 % of the
+        previous month, if that was measured in full."""
+        first = _today().replace(day=1)
+        start, end = _midnight(first), _midnight((first + datetime.timedelta(days=32)).replace(day=1))
         if target_kwh <= 0:
-            # Use previous month
-            if today.month == 1:
-                prev_start = datetime.date(today.year - 1, 12, 1)
-            else:
-                prev_start = datetime.date(today.year, today.month - 1, 1)
-            prev_ts = int(datetime.datetime.combine(prev_start, datetime.time.min).timestamp())
-            prev_kwh = self._sum_kwh(db, device_keys, prev_ts, month_start)
-            target_kwh = prev_kwh * 0.9 if prev_kwh > 0 else 300.0
+            before = (first - datetime.timedelta(days=1)).replace(day=1)
+            target_kwh = (self._full_period(db, device_keys, _midnight(before), start) or 0) * 0.9
+        return self._status(db, device_keys, f"monthly_{first.isoformat()}", "monthly", start, end, target_kwh)
 
-        progress = (actual_kwh / target_kwh * 100) if target_kwh > 0 else 0
+    def _full_period(self, db, device_keys: List[str], start: int, end: int) -> Optional[float]:
+        """The kWh of a past period, ``None`` unless it was measured in full: a
+        half-recorded week would make a goal nobody can keep. The same rule as
+        the month card (:mod:`month_compare`)."""
+        from shelly_analyzer.services.month_compare import fully_measured
 
+        source = "circuits" if _consumer_keys(self.cfg) else "grid"
+        if self.cfg is None or not fully_measured(db, self.cfg, start, end, source):
+            return None
+        return self._sum_kwh(db, device_keys, start, end) or None
+
+    def _status(self, db, device_keys: List[str], goal_id: str, period: str, start: int, end: int,
+                target: float) -> GoalStatus:
+        """``achieved``: up to now no more was used than the share of the goal
+        that belongs to the time gone by. Half a week never "reaches" the goal
+        of a whole one."""
+        now = min(int(time.time()), end)
+        actual = self._sum_kwh(db, device_keys, start, now)
+        due = target * (now - start) / (end - start)
+        has = target > 0
         return GoalStatus(
-            goal_id=f"monthly_{month_start_dt.isoformat()}",
-            period="monthly",
-            target_kwh=round(target_kwh, 1),
-            actual_kwh=round(actual_kwh, 1),
-            progress_pct=round(min(progress, 200), 1),
-            achieved=actual_kwh <= target_kwh,
-            period_start=month_start,
-            period_end=month_end,
-            remaining_kwh=round(max(0, target_kwh - actual_kwh), 1),
+            goal_id=goal_id,
+            period=period,
+            target_kwh=round(target, 1) if has else None,
+            actual_kwh=round(actual, 1),
+            progress_pct=round(min(actual / target * 100, 200), 1) if has else 0.0,
+            achieved=has and actual <= due,
+            period_start=start,
+            period_end=end,
+            remaining_kwh=round(max(0.0, target - actual), 1),
+            saved_kwh=round(max(0.0, due - actual), 1),
         )
 
     def check_badges(self, db, device_keys: List[str], cfg=None) -> List[Badge]:
@@ -174,7 +181,6 @@ class GoalsEngine:
 
     def get_streak(self, db, device_keys: List[str]) -> StreakInfo:
         """Calculate current streak of days under average daily consumption."""
-        import datetime
         now = int(time.time())
 
         # Get last 60 days of daily totals
@@ -201,7 +207,7 @@ class GoalsEngine:
         # Count streak from today backwards
         streak = 0
         best = 0
-        today = datetime.date.today()
+        today = _today()
 
         for i in range(60):
             day = (today - datetime.timedelta(days=i)).isoformat()
@@ -221,27 +227,42 @@ class GoalsEngine:
         )
 
     def _sum_kwh(self, db, device_keys: List[str], start_ts: int, end_ts: int) -> float:
+        """kWh of ``[start_ts, end_ts)``; the hourly query includes its upper bound."""
         total = 0.0
         for key in device_keys:
             try:
-                df = db.query_hourly(key, start_ts, end_ts)
+                df = db.query_hourly(key, start_ts, end_ts - 1)
                 if df is not None and not df.empty:
                     total += float(df["kwh"].sum())
             except Exception:
                 pass
         return total
 
-    def _check_saving_badge(self, db, device_keys, badge, pct_threshold) -> Badge:
-        import datetime
-        now = int(time.time())
-        today = datetime.date.today()
-        this_week_start = int(datetime.datetime.combine(
-            today - datetime.timedelta(days=today.weekday()), datetime.time.min
-        ).timestamp())
-        last_week_start = this_week_start - 7 * 86400
+    def _has_data(self, db, device_keys: List[str], start_ts: int, end_ts: int) -> bool:
+        for key in device_keys:
+            try:
+                df = db.query_hourly(key, start_ts, end_ts - 1)
+                if df is not None and not df.empty:
+                    return True
+            except Exception:
+                pass
+        return False
 
-        this_kwh = self._sum_kwh(db, device_keys, this_week_start, now)
-        last_kwh = self._sum_kwh(db, device_keys, last_week_start, this_week_start)
+    def _check_saving_badge(self, db, device_keys, badge, pct_threshold) -> Badge:
+        """This week up to now against last week up to the same hour, from the
+        second day on and only if both were measured to a comparable extent."""
+        from shelly_analyzer.services.month_compare import comparable_windows
+
+        now = int(time.time()) // 3600 * 3600
+        monday = _today() - datetime.timedelta(days=_today().weekday())
+        this_week, last_week = _midnight(monday), _midnight(monday - datetime.timedelta(days=7))
+        gone = now - this_week
+        if gone < 86400 or self.cfg is None or not comparable_windows(
+                db, self.cfg, (this_week, now), (last_week, last_week + gone)):
+            return badge
+
+        this_kwh = self._sum_kwh(db, device_keys, this_week, now)
+        last_kwh = self._sum_kwh(db, device_keys, last_week, last_week + gone)
 
         if last_kwh > 0:
             reduction = ((last_kwh - this_kwh) / last_kwh) * 100
@@ -252,13 +273,14 @@ class GoalsEngine:
         return badge
 
     def _check_night_badge(self, db, device_keys, badge) -> Badge:
-        import datetime
         now = int(time.time())
-        today = datetime.date.today()
+        today = _today()
         yesterday = today - datetime.timedelta(days=1)
         night_start = int(datetime.datetime.combine(yesterday, datetime.time(22, 0)).timestamp())
         night_end = int(datetime.datetime.combine(today, datetime.time(6, 0)).timestamp())
 
+        if not self._has_data(db, device_keys, night_start, night_end):
+            return badge  # nothing measured is no quiet night
         night_kwh = self._sum_kwh(db, device_keys, night_start, night_end)
         badge.value = round(night_kwh, 2)
         badge.progress_pct = min(100, max(0, (1.0 - night_kwh) / 1.0 * 100)) if night_kwh < 1 else 0
@@ -267,8 +289,7 @@ class GoalsEngine:
 
     def _check_peak_badge(self, db, device_keys, badge) -> Badge:
         # Check if yesterday had no peak above 3kW
-        import datetime
-        today = datetime.date.today()
+        today = _today()
         yesterday = today - datetime.timedelta(days=1)
         day_start = int(datetime.datetime.combine(yesterday, datetime.time.min).timestamp())
         day_end = int(datetime.datetime.combine(today, datetime.time.min).timestamp())
@@ -283,6 +304,8 @@ class GoalsEngine:
             except Exception:
                 pass
 
+        if max_power <= 0:
+            return badge  # nothing measured
         badge.value = round(max_power, 0)
         badge.unlocked = max_power < 3000
         badge.progress_pct = min(100, max(0, (3000 - max_power) / 3000 * 100))
@@ -291,10 +314,9 @@ class GoalsEngine:
 
 def get_gamification_status(db, cfg) -> dict:
     """Main entry point for gamification data."""
-    import datetime as _dt
-
-    engine = GoalsEngine()
-    device_keys = [d.key for d in cfg.devices if getattr(d, 'kind', 'em') == 'em']
+    _dt = datetime
+    engine = GoalsEngine(cfg)
+    device_keys = goal_keys(cfg)
 
     weekly = engine.check_weekly_goal(db, device_keys, cfg.gamification.weekly_goal_kwh)
     monthly = engine.check_monthly_goal(db, device_keys, cfg.gamification.monthly_goal_kwh)
@@ -303,7 +325,7 @@ def get_gamification_status(db, cfg) -> dict:
 
     # ── Daily history (last 30 days) ──────────────────────────────────
     now = int(time.time())
-    today = _dt.date.today()
+    today = _today()
     daily_history = []
     daily_kwh_map = {}
     start_30d = now - 30 * 86400
@@ -319,7 +341,7 @@ def get_gamification_status(db, cfg) -> dict:
             pass
 
     avg_daily = sum(daily_kwh_map.values()) / len(daily_kwh_map) if daily_kwh_map else 0
-    daily_target = avg_daily * 0.9 if avg_daily > 0 else 10.0
+    daily_target = avg_daily * 0.9
     best_day = None
     worst_day = None
     for i in range(30):
@@ -345,7 +367,7 @@ def get_gamification_status(db, cfg) -> dict:
         weekly_history.append({
             "week_start": ws.isoformat(),
             "kwh": round(wk_kwh, 1),
-            "target": round(weekly.target_kwh, 1),
+            "target": weekly.target_kwh,
         })
 
     # ── Level / XP system ─────────────────────────────────────────────
@@ -369,13 +391,7 @@ def get_gamification_status(db, cfg) -> dict:
     level_progress_pct = round(remaining_xp / xp_for_next * 100, 1) if xp_for_next > 0 else 0
 
     # ── Savings estimate (EUR) ────────────────────────────────────────
-    price_kwh = 0.30  # default
-    try:
-        price_kwh = float(getattr(cfg.pricing, "electricity_price_eur_per_kwh", 0.30) or 0.30)
-    except Exception:
-        pass
-    weekly_saved_kwh = max(0, weekly.target_kwh - weekly.actual_kwh) if weekly.achieved else 0
-    monthly_saved_kwh = max(0, monthly.target_kwh - monthly.actual_kwh) if monthly.achieved else 0
+    price_kwh = float(cfg.pricing.unit_price_gross())  # incl. VAT, as in the other tabs
 
     # ── Day ranking (best 10 and worst 5) ─────────────────────────────
     ranked_days = sorted(
@@ -392,6 +408,7 @@ def get_gamification_status(db, cfg) -> dict:
             "progress_pct": weekly.progress_pct,
             "achieved": weekly.achieved,
             "remaining_kwh": weekly.remaining_kwh,
+            "saved_kwh": weekly.saved_kwh,
         },
         "monthly_goal": {
             "target_kwh": monthly.target_kwh,
@@ -399,6 +416,7 @@ def get_gamification_status(db, cfg) -> dict:
             "progress_pct": monthly.progress_pct,
             "achieved": monthly.achieved,
             "remaining_kwh": monthly.remaining_kwh,
+            "saved_kwh": monthly.saved_kwh,
         },
         "badges": [
             {
@@ -434,8 +452,8 @@ def get_gamification_status(db, cfg) -> dict:
         "best_days": best_days,
         "worst_days": worst_days,
         "savings_eur": {
-            "weekly": round(weekly_saved_kwh * price_kwh, 2),
-            "monthly": round(monthly_saved_kwh * price_kwh, 2),
+            "weekly": round(weekly.saved_kwh * price_kwh, 2),
+            "monthly": round(monthly.saved_kwh * price_kwh, 2),
             "price_kwh": price_kwh,
         },
     }

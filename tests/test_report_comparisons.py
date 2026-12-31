@@ -298,7 +298,7 @@ def _advice(monkeypatch, first_hour, *, recent=1.5, missing=0):
 def test_advisor_complete_recording(monkeypatch):
     (tip,) = _advice(monkeypatch, NOW - 90 * 24 * H)
     assert tip.title == "Consumption rising (+50%)"
-    assert "Used 1080 kWh" in tip.description
+    assert "1,080\u202fkWh used" in tip.description
     assert tip.potential_savings_eur == pytest.approx((1080 - 720) * UNIT * 12)
 
 
