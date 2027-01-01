@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Using spare solar power** (Solar tab, needs a meter at the grid connection): the typical surplus by month and hour from your own measurements, the best three hours of each month, and an estimate of how much more you would use yourself and save if the consumers you mark ran in the surplus of the same day. No forecast, weather or price service. The marks are kept in the data folder (`shiftable.json`).
+
 ## 17.22.0
 
 ### Security

@@ -649,6 +649,7 @@ def create_app(config_path: Optional[str] = None) -> Flask:
     from shelly_analyzer.web.blueprints.tenants import bp as tenants_bp
     from shelly_analyzer.web.blueprints.updates import bp as updates_bp
     from shelly_analyzer.web.blueprints.ssl import bp as ssl_bp
+    from shelly_analyzer.web.blueprints.api_surplus import bp as surplus_bp
 
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(api_state_bp)
@@ -664,6 +665,7 @@ def create_app(config_path: Optional[str] = None) -> Flask:
     app.register_blueprint(tenants_bp)
     app.register_blueprint(updates_bp)
     app.register_blueprint(ssl_bp)
+    app.register_blueprint(surplus_bp)
 
     logger.info("Flask app created, %d devices configured", len(cfg.devices))
     return app

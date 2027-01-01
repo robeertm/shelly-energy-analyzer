@@ -495,6 +495,7 @@ Privacy: nothing is sent to OpenEI unless a URDB rate is set or you click one of
 - Risk classification (high / medium / low) based on annual standby cost
 - 24h load profile per device with standby threshold line
 - Cost comparison bar chart sorted by savings potential
+- **Using spare solar power**: on the Solar tab, the typical surplus by month and hour from your own measurements; tick the consumers you could run at another time and see an estimate of the extra self-consumption and money saved (no forecast or price service)
 - **Device sheet**: tap a device in the base-load list for its consumption and cost today, over 7 days and for the year, a month-by-month table, its standby share and the change against the previous year (only where both periods are measured to a comparable extent)
 
 ### 🌡️ Weather Correlation

@@ -2671,6 +2671,7 @@ _HTML_TEMPLATE = """<!doctype html>
     <div id="pane-solar" class="pane">
       <div class="controls-row" id="solar-periods"></div>
       <div id="solar-content"><p class="loading-msg">{web_loading}</p></div>
+      <div id="surplus-card"></div><script>document.write('<script src="'+seaUrl('/static/surplus.js')+'"><\\/script>');</script>
     </div>
 
     <!-- Weather -->
@@ -9005,6 +9006,7 @@ function initSolar() {{
 }}
 
 async function loadSolar(period) {{
+  if (window.loadSurplus) loadSurplus();
   const el = document.getElementById('solar-content');
   const quiet = _quietRefresh;
   _spinner(el, quiet, '<p class="loading-msg">' + t('web.loading', 'Loading…') + '</p>');
