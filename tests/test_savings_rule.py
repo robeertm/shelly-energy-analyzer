@@ -123,7 +123,9 @@ def test_costs_and_solar_show_the_same_savings_on_the_demo_installation():
             # the way it is computed, written out: served × tariff
             assert abs(sol["served_kwh"] * sol["unit_price"] - sol["savings_eur"]) <= 0.011
             # PV that only went into the battery is not in it
-            if b.get("battery_charge_kwh", 0) > 0.1 and period != "today":
+            # (only once the period has seen some sun: on the first of a month the
+            # month is as short as today, and before sunrise both sides are zero)
+            if b.get("battery_charge_kwh", 0) > 0.1 and b["self_consumption_kwh"] > 0.1 and period != "today":
                 assert b["savings_eur"] < b["self_consumption_kwh"] * sol["unit_price"] + b["battery_discharge_kwh"] * sol["unit_price"]
             checked += 1
         assert checked == 4
