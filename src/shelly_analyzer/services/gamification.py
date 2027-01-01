@@ -297,7 +297,7 @@ class GoalsEngine:
         max_power = 0
         for key in device_keys:
             try:
-                df = db.query_hourly(key, day_start, day_end)
+                df = db.query_hourly(key, day_start, day_end - 1)
                 if df is not None and not df.empty:
                     mp = float(df.get("max_power_w", 0).max()) if "max_power_w" in df.columns else 0
                     max_power = max(max_power, mp)

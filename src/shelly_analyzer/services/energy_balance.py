@@ -96,9 +96,11 @@ class EnergyBalance:
 
 
 def _hourly_split(db, key: str, start_ts: int, end_ts: int) -> tuple:
-    """Return (positive_sum_kwh, negative_abs_sum_kwh) of a device's hourly kWh."""
+    """(positive_sum_kwh, negative_abs_sum_kwh) of a device's hours in ``[start_ts, end_ts)``."""
     try:
-        df = db.query_hourly(key, start_ts=start_ts, end_ts=end_ts)
+        # query_hourly includes its upper bound: a finished month would otherwise
+        # take the first hour of the next one with it.
+        df = db.query_hourly(key, start_ts=start_ts, end_ts=int(end_ts) - 1)
     except Exception:
         return 0.0, 0.0
     if df is None or df.empty or "kwh" not in df.columns:
@@ -524,11 +526,12 @@ class SupplyChain:
 
 
 def _series_map(db, key: str, start_ts: int, end_ts: int) -> Dict[int, float]:
+    """Hourly kWh by hour start for the hours that begin in ``[start_ts, end_ts)``."""
     out: Dict[int, float] = {}
     if not key:
         return out
     try:
-        df = db.query_hourly(key, start_ts=start_ts, end_ts=end_ts)
+        df = db.query_hourly(key, start_ts=start_ts, end_ts=int(end_ts) - 1)
     except Exception:
         return out
     if df is None or df.empty or "kwh" not in df.columns:
@@ -554,7 +557,7 @@ def build_supply_chain(db, cfg, start_ts: int, end_ts: int,
                        intensity_by_hour: Optional[Dict[int, float]] = None,
                        default_intensity: float = 380.0,
                        warmup_s: int = _CHAIN_WARMUP_S) -> SupplyChain:
-    """Simulate the supply chain hour by hour over ``[start_ts, end_ts]``.
+    """Simulate the supply chain hour by hour over ``[start_ts, end_ts)``.
 
     The battery's content is a state: what it delivers tonight was put in this
     afternoon. So the simulation starts ``warmup_s`` before the range (or at the
@@ -839,7 +842,7 @@ def compute_co2(db, cfg, start_ts: int, end_ts: int,
                 intensity_by_hour: Optional[Dict[int, float]] = None,
                 default_intensity: float = 380.0,
                 chain: Optional["SupplyChain"] = None) -> Co2Breakdown:
-    """Attribute CO₂ to on-site consumption over ``[start_ts, end_ts]``.
+    """Attribute CO₂ to on-site consumption over ``[start_ts, end_ts)``.
 
     Built on :func:`build_supply_chain` — the one rule every CO₂ figure in the
     app follows: within an hour the house is one bus, every consumed kWh
@@ -1044,7 +1047,7 @@ def tenant_solar_share_buckets(db, cfg, ranges) -> List[float]:
         if not key:
             return out
         try:
-            df = db.query_hourly(key, start_ts=lo, end_ts=hi)
+            df = db.query_hourly(key, start_ts=lo, end_ts=int(hi) - 1)
         except Exception:
             return out
         if df is None or df.empty or "kwh" not in df.columns:

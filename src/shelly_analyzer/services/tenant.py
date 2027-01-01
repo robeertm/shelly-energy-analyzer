@@ -132,7 +132,9 @@ def generate_tenant_bills(
         period_start = start_dt.strftime("%Y-%m-%d")
 
     start_ts = int(start_dt.timestamp())
-    end_ts = int(end_dt.timestamp())
+    # query_hourly includes its upper bound; the period ends before end_dt, or
+    # the hour after it would be billed twice (to this period and to the next).
+    end_ts = int(end_dt.timestamp()) - 1
     period_days = max(1, (end_dt - start_dt).days)
 
     # A switch/plug wired behind another device is already inside that device's
@@ -195,7 +197,7 @@ def generate_tenant_bills(
                 pass
         tenant_days = max(1, (t_end - t_start).days)
         t_start_ts = int(t_start.timestamp())
-        t_end_ts = int(t_end.timestamp())
+        t_end_ts = int(t_end.timestamp()) - 1
         tenant_window[tenant.tenant_id] = (t_start, t_end, tenant_days, t_start_ts, t_end_ts)
 
         own_kwh = 0.0

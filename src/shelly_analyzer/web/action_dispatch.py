@@ -3002,7 +3002,10 @@ class ActionDispatcher:
 
                 def _co2_chain():
                     if _co2_chain_state["chain"] is None:
-                        s_ts = int(_year_start.timestamp())
+                        # In January "last month" and the running week begin in
+                        # the year before; without those hours they would be
+                        # charged the plain grid mix, PV and battery ignored.
+                        s_ts = int(min(_year_start, _last_month_start, _week_start).timestamp())
                         e_ts = int(_now.timestamp()) + 3600
                         imap: dict = {}
                         if _use_entsoe:
@@ -3026,7 +3029,7 @@ class ActionDispatcher:
                         s_ts = int(rng_s.timestamp())
                         e_ts = int(rng_e.timestamp())
                         ch = _co2_chain()
-                        hk = _smap_co2(self.storage.db, dev_key, s_ts, e_ts + 3600)
+                        hk = _smap_co2(self.storage.db, dev_key, s_ts, e_ts)
                         if hk:
                             _role_c = _drole_co2(self.cfg, dev_key)
                             if _role_c in ("grid", "pv", "battery"):
@@ -3297,16 +3300,10 @@ class ActionDispatcher:
                 )
                 def _savings_for(rs, re_):
                     """Savings of one range off the supply chain the CO₂
-                    figures already use (built once, year-to-date); a range
-                    reaching before it (last month in January) gets its own."""
-                    from shelly_analyzer.services.energy_balance import (
-                        solar_savings, build_supply_chain as _bsc_sv)
-                    _s, _e = int(rs.timestamp()), int(re_.timestamp())
-                    if _s >= int(_year_start.timestamp()):
-                        _ch = _co2_chain()
-                    else:
-                        _ch = _bsc_sv(self.storage.db, self.cfg, _s, _e + 3600)
-                    return solar_savings(_ch, _unit, _s, _e)
+                    figures already use (built once, it covers every range)."""
+                    from shelly_analyzer.services.energy_balance import solar_savings
+                    return solar_savings(_co2_chain(), _unit,
+                                         int(rs.timestamp()), int(re_.timestamp()))
 
                 try:
                     from shelly_analyzer.services.energy_balance import compute_balance
@@ -3546,7 +3543,7 @@ class ActionDispatcher:
                             _g_sum = _kwh_sum = 0.0
                             for _pk_id in _plug_keys_costs:
                                 _hk_p = _smap_co2(self.storage.db, str(_pk_id), int(_rs.timestamp()),
-                                                  int(_re.timestamp()) + 3600)
+                                                  int(_re.timestamp()))
                                 _gp = _co2_chain().device_grams(_hk_p, _drole_co2(self.cfg, str(_pk_id)))
                                 _g_sum += _gp["g"]
                                 _kwh_sum += _gp["kwh"]

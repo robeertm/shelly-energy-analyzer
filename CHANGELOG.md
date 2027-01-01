@@ -9,6 +9,12 @@
 - **`config.json` is readable by its owner only.** Existing files are corrected at the start and on every save; stricter permissions and the owner of the file stay as they are. A program that reads the file under another user name no longer can.
 - The key file of the login session gets its permissions again after it is in place: some network shares ignore them when a file is created.
 
+### Fixed
+
+- **A finished period no longer contains the first hour of the next one.** "Last month" on the Costs tab (grid purchase, feed-in, battery), every month of the year in review, the comparison with the previous month and year, and tenant bills counted the hour after midnight of the following day as well. The difference was one hour per period; the savings were not affected.
+- **CO₂ of "last month" in January, and of a week that began in the old year:** the devices' share on the Costs tab was charged as if everything had come from the grid, ignoring solar and battery.
+- Shortly after midnight on the first of a month, the month comparison treated the hour just begun as a finished one.
+
 ## 17.21.0
 
 ### Security
