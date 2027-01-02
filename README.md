@@ -201,6 +201,8 @@ digests, so they always add up.
 
 <p><img src="docs/screenshots/aurora_desktop_forecast_solar.png" width="640" alt="Outlook"><br><sub><b>Solar & storage outlook</b> &mdash; Seven days from the irradiance forecast, calibrated on the roof's own measured yield, then the season's average: PV, import, export, autarky and the month's end.</sub></p>
 
+<p><img src="docs/screenshots/aurora_desktop_solar_surplus.png" width="640" alt="Spare solar power"><br><sub><b>Using spare solar power</b> &mdash; The typical surplus by month and hour from your own measurements, the best three hours of the month, and what running the marked consumers then would save.</sub></p>
+
 <table>
 <tr><td width="50%" align="center" valign="top"><img src="docs/screenshots/aurora_phone_solar.png" width="150" alt="Solar phone"><br><sub><b>Solar — phone</b></sub></td><td width="50%" align="center" valign="top"><img src="docs/screenshots/aurora_phone_energy_flow.png" width="150" alt="Flow phone"><br><sub><b>Energy flow — phone</b></sub></td></tr>
 </table>
