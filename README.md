@@ -487,6 +487,7 @@ Privacy: nothing is sent to OpenEI unless a URDB rate is set or you click one of
 - **CO2 savings** — displays avoided CO2 (kg), tree-day and car-km equivalents using real ENTSO-E grid intensity
 - **PV amortization calculator** — investment payback analysis with configurable investment amount, installation year, and panel degradation rate; shows annual savings, payback period, ROI after 20 years, total CO2 saved; amortization timeline chart with cumulative savings vs. investment crossover point
 - System config — configurable installed capacity (kWp), battery storage (kWh), embodied CO2 per kWp
+- **Using spare solar power**: on the Solar tab (needs a meter at the grid connection), the typical surplus by month and hour from your own measurements; tick the consumers you could run at another time and see an estimate of the extra self-consumption and money saved (no forecast or price service)
 - **External PV / battery data source** — for systems not measured by a Shelly, pull PV production, battery power, battery state-of-charge and (optionally) the grid connection from **Home Assistant entities** (works with any inverter integrated in HA — Huawei, SolarEdge, Fronius, SMA, Kostal, Sungrow, …) or from **MQTT** topics. Ingested as synthetic `pv` / `battery` / `grid_ext` devices so autarky, self-consumption, energy-flow and battery SOC use real data. As an HA add-on it uses the Supervisor proxy — no URL or token needed
 
 ### 🔌 Standby Killer Report
@@ -495,7 +496,6 @@ Privacy: nothing is sent to OpenEI unless a URDB rate is set or you click one of
 - Risk classification (high / medium / low) based on annual standby cost
 - 24h load profile per device with standby threshold line
 - Cost comparison bar chart sorted by savings potential
-- **Using spare solar power**: on the Solar tab, the typical surplus by month and hour from your own measurements; tick the consumers you could run at another time and see an estimate of the extra self-consumption and money saved (no forecast or price service)
 - **Device sheet**: tap a device in the base-load list for its consumption and cost today, over 7 days and for the year, a month-by-month table, its standby share and the change against the previous year (only where both periods are measured to a comparable extent)
 
 ### 🌡️ Weather Correlation

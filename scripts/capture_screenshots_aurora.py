@@ -5,7 +5,8 @@
 
 Same rules as ``capture_screenshots.py``: simulated data only (``simulate_dataset.py``), English,
 no browser frame, sizes taken from the previous set (desktop 1440x900, phone 390x844 at 2x, EV log
-pictures larger), every file stamped as simulated.  Look at every picture before committing it.
+pictures larger), every file stamped as simulated.  The spare-solar card needs more than one season:
+``--days 200 --only aurora_desktop_solar_surplus``.  Look at every picture before committing it.
 Playwright runs in its own interpreter; pass it with ``--python`` if the server needs another one.
 """
 from __future__ import annotations
@@ -33,14 +34,18 @@ DESK = {
     "plots": ("plots", None), "battery": ("battery", None),
     "co2_origin": ("co2", "origin"), "solar_days": ("solar", "last 30 days"), "forecast_solar": ("solar", "days ahead"),
     "battery_days": ("battery", "day by day"), "battery_cycles": ("battery", "cycles & use"),
+    "solar_surplus": ("solar", "spare solar"),
 }
 PHONE = {"live": "live", "costs": "costs", "heatmap": "heatmap", "goals": "goals", "solar": "solar",
          "energy_flow": "sankey", "battery": "battery", "co2_origin": "co2"}
 LIGHT = {"live": "live", "costs": "costs", "solar": "solar", "battery": "battery"}
 
 
-def serve(tmp: Path, py: str):
-    subprocess.run([py, str(ROOT / "scripts" / "simulate_dataset.py"), str(tmp), "--skin", "aurora", "--lang", "en"], check=True)
+def serve(tmp: Path, py: str, days: int):
+    subprocess.run([py, str(ROOT / "scripts" / "simulate_dataset.py"), str(tmp), "--skin", "aurora", "--lang", "en",
+                    "--days", str(days)], check=True)
+    # the spare-solar card: the car is the consumer marked as movable
+    (tmp / "data" / "shiftable.json").write_text('{"keys": ["wallbox"]}', encoding="utf-8")
     env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
     cfg = tmp / "config.json"
     proc = subprocess.Popen([py, "-m", "shelly_analyzer", "--config", str(cfg), "--port", str(PORT), "--no-ssl"],
@@ -133,10 +138,11 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "docs" / "screenshots"))
     ap.add_argument("--only", nargs="*", default=[])
     ap.add_argument("--python", default=sys.executable, help="interpreter that runs the app")
+    ap.add_argument("--days", type=int, default=60, help="days of simulated history")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        proc = serve(Path(tmp), a.python)
+        proc = serve(Path(tmp), a.python, a.days)
         try:
             capture(out, set(a.only))
         finally:
